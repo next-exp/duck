@@ -59,3 +59,26 @@ test('a failed operation appears once in Messages across state refreshes', async
   await expect(page.getByRole('heading', {name:'Messages', exact:true}).locator('..')).toContainText('Run 52: equipment ping failed')
   await expect(message).toHaveCount(1)
 })
+
+test('reload discovers another client’s restart and restores controls after completion', async ({page}) => {
+  let phase = 'restarting'
+  await page.route('**/apiService.DuckAPI/*', route => route.fulfill({ json: {} }))
+  await page.route('**/apiService.RunLifecycleV2/GetRunControlState', route => route.fulfill({
+    json: {
+      phase, revision: 'server-revision', actions: phase === 'idle' ? ['start'] : [],
+      latestOperation: { action: 'restart', requestId: 'other-client', restartTargets: [
+        {role: 'gdc', name: 'gdc-1', host: 'worker-1', state: phase === 'idle' ? 'ready' : 'restarting'}
+      ] }
+    }
+  }))
+  await page.goto('/daq/')
+  await expect(page.getByRole('list', {name: 'Service restart progress'})).toContainText('gdc-1')
+  await page.reload()
+  await page.locator('#lock-controls').check()
+  for (const id of ['start-run-button', 'stop-run-button', 'restart-services-button']) {
+    await expect(page.getByTestId(id)).toBeDisabled()
+  }
+  phase = 'idle'
+  await expect(page.getByRole('list', {name: 'Service restart progress'})).toContainText('ready')
+  await expect(page.getByTestId('start-run-button')).toBeEnabled()
+})

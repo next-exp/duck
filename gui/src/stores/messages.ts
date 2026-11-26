@@ -108,7 +108,7 @@ export const useMessagesStore = defineStore("messages", () => {
       host: "api",
       timestamp: operation.updatedAt,
       type: ["failing", "failed"].includes(operation.outcome) ? "error" : "info",
-      value: `Run ${operation.runNumber}: ${operation.detail}`,
+      value: operation.action === "restart" ? `Service restart: ${operation.detail}` : `Run ${operation.runNumber}: ${operation.detail}`,
       run: operation.runNumber,
     });
   });

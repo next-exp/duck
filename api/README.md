@@ -423,3 +423,28 @@ point limits and an indexed query plan.
 `go test ./api -run '^$' -bench '^BenchmarkRateHistoryRebin$' -benchtime=1x -benchmem`
 measures only the Go aggregation step for seven GDCs with 120000 intervals each;
 it is not a database or end-to-end latency measurement.
+
+### Restarting acquisition services
+
+Apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration and before running this API on an existing database. New schemas include the table.
+
+`RestartServices` reserves run control in MySQL and returns an operation ID. Clients can supply a UUID `request_id` for retries and the displayed `expected_idle_revision` to reject a stale click. A fresh client reads `GetRunControlState` to discover the current phase and per-target progress. `GetOperation` retrieves an earlier result by ID.
+
+Every controller shares the reservation. While the phase is `restarting`, acquisition commands are unavailable. The API snapshots enabled targets and checks every worker before dispatch. A reachable worker must identify itself, be initialized and have no run owner. For an unreachable Docker worker the API checks its state over SSH. Only a single matching container in the exited or created state qualifies for recovery. A preflight failure marks all untouched targets skipped.
+
+Up to three control hosts restart concurrently. Services sharing a control IP restart sequentially. Completion requires an initialized worker with the expected name and role, no run owner and a new idle slot. If an API exits after dispatch, another API can verify the replacement and report untouched targets as skipped. An uncertain command is never automatically repeated.
+
+| `DUCK_RESTART_PROFILE` | Default SSH user | Target |
+| --- | --- | --- |
+| `next100` (default) | `duck` | Compose project `duck-daq` in `/home/duck/duck-daq`, service `gdc` or `ldc` |
+| `duck-prod` | `dateuser` | Container `duck-prod-gdc-1` or `duck-prod-ldc-1` |
+| `legacy` | `dateuser` | Script `/home/dateuser/duck/restart_gdc.sh` or `restart_ldc.sh`. Requires a reachable idle worker. |
+
+`DUCK_RESTART_USER` overrides the SSH account. `DUCK_RESTART_SSH_DIR` holds `id_rsa` and the pinned `known_hosts` file and defaults to the API user's `.ssh` directory. `DUCK_RESTART_SSH_PORT` defaults to 22. For restricted SSH keys, allow the selected restart command and its read-only container-state query for each role. The NEXT100 commands for a GDC appear below.
+
+```sh
+docker compose --project-directory /home/duck/duck-daq -p duck-daq restart gdc
+docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --format '{{.State}}' gdc
+```
+
+For `duck-prod`, the equivalents are `docker container restart duck-prod-gdc-1` and `docker container inspect --format '{{.State.Status}}' duck-prod-gdc-1`. Substitute `ldc` for the LDC.

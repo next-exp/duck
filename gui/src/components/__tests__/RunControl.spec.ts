@@ -83,7 +83,7 @@ describe('RunControl Component', () => {
       await restartButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.restartServices).toHaveBeenCalledWith({})
+      expect(mockDuckApiClient.restartServices).toHaveBeenCalledWith({requestId: expect.any(String), expectedIdleRevision: idle.revision})
     })
   })
 
@@ -157,6 +157,21 @@ describe('RunControl Component', () => {
       expect(toggle.element.checked).toBe(true)
       expect(wrapper.text()).toContain('Disable control')
     })
+  })
+
+  it('blocks all controls on a fresh page until the restart completes', async () => {
+    wrapper.unmount()
+    mockLifecycle.getRunControlState.mockResolvedValue({
+      phase: 'restarting', actions: [], latestOperation: { restartTargets: [
+        { name: 'gdc-1', role: 'gdc', host: 'worker-1', state: 'restarting' }
+      ] }
+    })
+    wrapper = mount(RunControl)
+    await flushPromises()
+    await wrapper.get('input').setValue(true)
+    for (const button of wrapper.findAll('button')) expect(button.element.disabled).toBe(true)
+    await show(idle)
+    expect(wrapper.get('[data-testid="start-run-button"]').attributes('disabled')).toBeUndefined()
   })
 
   describe('button states', () => {

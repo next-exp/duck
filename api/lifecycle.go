@@ -197,6 +197,11 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 	if !errors.Is(lookupErr, sql.ErrNoRows) {
 		return nil, lookupErr
 	}
+	if _, active, err := pendingRestart(ctx, tx, h); err != nil {
+		return nil, err
+	} else if active {
+		return nil, conflict("service restart in progress")
+	}
 	var r *runRecord
 	outcome, detail := "accepted", ""
 	operationID := id
@@ -302,6 +307,9 @@ func (s *DuckAPIServer) GetRunInstance(ctx context.Context, q *connect.Request[p
 }
 func (s *DuckAPIServer) GetOperation(ctx context.Context, q *connect.Request[pb.OperationQuery]) (*connect.Response[pb.RunOperation], error) {
 	op, _, e := readOperation(ctx, s.historyDB, q.Msg.RequestId)
+	if e == nil && op.Action == "restart" {
+		e = loadRestartProgress(ctx, s.historyDB, op)
+	}
 	return connect.NewResponse(op), lookupError(e)
 }
 func lookupError(e error) error {
@@ -325,6 +333,14 @@ func (s *DuckAPIServer) snapshot(ctx context.Context) (*pb.ControlSnapshot, erro
 		snap.LatestOperation, _, e = readOperation(ctx, tx, h.latest)
 		if e != nil {
 			return nil, e
+		}
+	}
+	if op := snap.LatestOperation; op != nil && op.Action == "restart" {
+		if e = loadRestartProgress(ctx, tx, op); e != nil {
+			return nil, e
+		}
+		if op.Outcome == "accepted" {
+			snap.Phase, snap.Actions = "restarting", nil
 		}
 	}
 	if h.active != "" {

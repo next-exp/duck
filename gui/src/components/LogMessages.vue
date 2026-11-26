@@ -22,7 +22,7 @@ function parseDates(date: string, lscTime: boolean): string {
   return result;
 }
 const store = useMessagesStore()
-const { messages, messagesDebug } = storeToRefs(store)
+const { messages, messagesDebug, runControlState } = storeToRefs(store)
 
 const showDebug: Ref<boolean> = ref(false)
 </script>
@@ -30,6 +30,11 @@ const showDebug: Ref<boolean> = ref(false)
 <template>
   <div class="bg-slate-300 rounded-lg md:w-2/3 mx-auto p-2">
     <h2 class="text-xl font-bold m-4">Messages</h2>
+    <ul v-if="runControlState?.latestOperation?.restartTargets?.length" aria-label="Service restart progress" class="mx-4">
+      <li v-for="target in runControlState.latestOperation.restartTargets" :key="target.role + target.name">
+        {{ target.name }} · {{ target.host }} · {{ target.state }} {{ target.detail }}
+      </li>
+    </ul>
     <div class="bg-gray-200 rounded-lg m-1 md:m-4 overflow-scroll">
       <p v-for="message in [...messages].reverse()" class="mx-2 my-1 whitespace-pre-wrap" :class="{ 'text-red-600': message.type == 'error' }">{{
         parseDates(message.timestamp,

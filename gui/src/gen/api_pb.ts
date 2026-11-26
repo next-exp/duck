@@ -133,6 +133,16 @@ export class GetProcessStatesResponse extends Message<GetProcessStatesResponse> 
  * @generated from message apiService.RestartServicesRequest
  */
 export class RestartServicesRequest extends Message<RestartServicesRequest> {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId = "";
+
+  /**
+   * @generated from field: string expected_idle_revision = 2;
+   */
+  expectedIdleRevision = "";
+
   constructor(data?: PartialMessage<RestartServicesRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -141,6 +151,8 @@ export class RestartServicesRequest extends Message<RestartServicesRequest> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "apiService.RestartServicesRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestartServicesRequest {
@@ -165,6 +177,11 @@ export class RestartServicesRequest extends Message<RestartServicesRequest> {
  */
 export class RestartServicesResponse extends Message<RestartServicesResponse> {
   /**
+   * @generated from field: string operation_id = 3;
+   */
+  operationId = "";
+
+  /**
    * @generated from field: bool success = 1;
    */
   success = false;
@@ -182,6 +199,7 @@ export class RestartServicesResponse extends Message<RestartServicesResponse> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "apiService.RestartServicesResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 3, name: "operation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 1, name: "success", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 2, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
@@ -200,6 +218,67 @@ export class RestartServicesResponse extends Message<RestartServicesResponse> {
 
   static equals(a: RestartServicesResponse | PlainMessage<RestartServicesResponse> | undefined, b: RestartServicesResponse | PlainMessage<RestartServicesResponse> | undefined): boolean {
     return proto3.util.equals(RestartServicesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.RestartTargetStatus
+ */
+export class RestartTargetStatus extends Message<RestartTargetStatus> {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name = "";
+
+  /**
+   * @generated from field: string host = 2;
+   */
+  host = "";
+
+  /**
+   * @generated from field: string role = 3;
+   */
+  role = "";
+
+  /**
+   * @generated from field: string state = 4;
+   */
+  state = "";
+
+  /**
+   * @generated from field: string detail = 5;
+   */
+  detail = "";
+
+  constructor(data?: PartialMessage<RestartTargetStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.RestartTargetStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "role", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "detail", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestartTargetStatus | PlainMessage<RestartTargetStatus> | undefined, b: RestartTargetStatus | PlainMessage<RestartTargetStatus> | undefined): boolean {
+    return proto3.util.equals(RestartTargetStatus, a, b);
   }
 }
 

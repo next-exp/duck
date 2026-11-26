@@ -5,6 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Message, proto3, protoInt64 } from "@bufbuild/protobuf";
+import { RestartTargetStatus } from "./api_pb.js";
 
 /**
  * @generated from message apiService.StateQuery
@@ -246,6 +247,11 @@ export class RunOperation extends Message<RunOperation> {
    */
   operationId = "";
 
+  /**
+   * @generated from field: repeated apiService.RestartTargetStatus restart_targets = 10;
+   */
+  restartTargets: RestartTargetStatus[] = [];
+
   constructor(data?: PartialMessage<RunOperation>) {
     super();
     proto3.util.initPartial(data, this);
@@ -263,6 +269,7 @@ export class RunOperation extends Message<RunOperation> {
     { no: 7, name: "accepted_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 8, name: "updated_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 9, name: "operation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "restart_targets", kind: "message", T: RestartTargetStatus, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RunOperation {

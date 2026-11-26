@@ -1,126 +1,283 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
-	duck "github.com/jmbenlloch/next_duck/pkg"
-	"github.com/melbahja/goph"
+	"connectrpc.com/connect"
+	worker "github.com/jmbenlloch/next_duck/rpc/control"
+	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
+	"golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
 )
 
-type ServerRole int
-
-const (
-	GDCRole ServerRole = iota
-	LDCRole
-)
-
-// SSHClient interface for SSH operations (allows mocking in tests)
-type SSHClient interface {
-	Run(cmd string) ([]byte, error)
-	Close() error
+type restartTarget struct {
+	index                int
+	name, host, role, ip string
+	port                 int32
+	state, slot, detail  string
 }
+type remoteCommand func(context.Context, string, string) (string, error)
+type saveTarget func(restartTarget, string, string) error
 
-// sshClientCreator is a function that creates SSH clients
-// This can be replaced in tests with a mock
-var sshClientCreator = func(user, host string) (SSHClient, error) {
-	return NewSshClient(user, host)
-}
-
-func restartServices(configFilename string) error {
-	configuration, err := duck.ReadConfiguration(configFilename, nil, nil)
+func (t restartTarget) inspectIdle(ctx context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	addr := net.JoinHostPort(t.ip, strconv.Itoa(int(t.port)))
+	client := controlconnect.NewLifecycleWorkerV2Client(http.DefaultClient, "http://"+addr)
+	r, err := client.Inspect(ctx, connect.NewRequest(&worker.InspectRequest{}))
 	if err != nil {
-		message := fmt.Errorf("could not read configuration file: %w", err)
-		return message
+		return "", err
 	}
-	enabledLDCs := duck.EnabledLDCs(configuration.LDCs)
-	enabledGDCs := duck.EnabledGDCs(configuration.GDCs)
+	o := r.Msg
+	if o.Name != t.name || o.Role != t.role || !validID(o.Slot) {
+		return "", errors.New("unexpected worker identity or slot")
+	}
+	if o.State != "INITIALIZED" || o.RunInstanceId != "" {
+		return "", fmt.Errorf("worker is %s with run instance %q", o.State, o.RunInstanceId)
+	}
+	return o.Slot, nil
+}
 
+const composeProject = "docker compose --project-directory /home/duck/duck-daq -p duck-daq"
+
+// Commands are selected exclusively from the supported profiles and roles.
+func restartCommands(profile, role string) (restart, inspect string, err error) {
+	if role != "gdc" && role != "ldc" {
+		return "", "", fmt.Errorf("unsupported service %q", role)
+	}
+	switch profile {
+	case "", "next100":
+		return composeProject + " restart " + role, composeProject + " ps --all --format '{{.State}}' " + role, nil
+	case "duck-prod":
+		name := "duck-prod-" + role + "-1"
+		return "docker container restart " + name, "docker container inspect --format '{{.State.Status}}' " + name, nil
+	case "legacy":
+		return "/home/dateuser/duck/restart_" + role + ".sh", "", nil
+	default:
+		return "", "", fmt.Errorf("unknown restart profile %q", profile)
+	}
+}
+
+func (t restartTarget) preflight(ctx context.Context, remote remoteCommand, profile string) (string, error) {
+	_, cmd, err := restartCommands(profile, t.role)
+	if err != nil {
+		return "", err
+	}
+	slot, err := t.inspectIdle(ctx)
+	if err == nil {
+		return slot, nil
+	}
+	// A refused or timed-out RPC alone cannot distinguish a stopped service
+	// from a running acquisition behind a broken network path.
+	code := connect.CodeOf(err)
+	if cmd == "" || (code != connect.CodeUnavailable && code != connect.CodeDeadlineExceeded) {
+		return "", err
+	}
+	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	state, inspectErr := remote(probe, t.host, cmd)
+	if inspectErr != nil {
+		return "", fmt.Errorf("cannot verify stopped container: %w", inspectErr)
+	}
+	if state != "exited" && state != "created" {
+		return "", fmt.Errorf("worker unreachable and container state %q does not confirm it has stopped", state)
+	}
+	return "", nil
+}
+
+func (t restartTarget) waitForReplacement(ctx context.Context) error {
+	for {
+		slot, err := t.inspectIdle(ctx)
+		if err == nil && slot != t.slot {
+			return nil
+		}
+		if err == nil {
+			err = errors.New("worker still has its previous idle slot")
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("restart unconfirmed: %w: %v", ctx.Err(), err)
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget, remote remoteCommand) error {
+	if remote == nil {
+		remote = runRestartSSH
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	profile := os.Getenv("DUCK_RESTART_PROFILE")
+	for _, t := range targets {
+		if t.state != "queued" {
+			// A previous executor disappeared after journaling at least one decision.
+			// Do not send further commands. Observe any uncertain dispatches.
+			return reconcileRestart(ctx, targets, save)
+		}
+	}
+	for i, t := range targets {
+		slot, err := t.preflight(ctx, remote, profile)
+		if err != nil {
+			if e := save(t, "failed", "preflight: "+err.Error()); e != nil {
+				return e
+			}
+			for j, other := range targets {
+				if j != i {
+					if e := save(other, "skipped", "preflight failed for "+t.name); e != nil {
+						return e
+					}
+				}
+			}
+			return nil
+		}
+		targets[i].slot = slot
+	}
+	byHost := make(map[string][]restartTarget)
+	for _, t := range targets {
+		byHost[t.ip] = append(byHost[t.ip], t)
+	}
 	var wg sync.WaitGroup
-
-	for _, gdc := range enabledGDCs {
+	slots := make(chan struct{}, 3)
+	failures := make(chan error, len(byHost))
+	for _, group := range byHost {
 		wg.Add(1)
-		hub := cloneSentryHub(nil)
-		go func(name, host string) {
+		go func() {
 			defer wg.Done()
-			defer recoverBackgroundPanic(hub, map[string]string{"operation": "restart-gdc", "server": name})
-			restartService(name, GDCRole, host)
-		}(gdc.Name, gdc.Host)
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			for _, t := range group {
+				if err := ctx.Err(); err != nil {
+					if e := save(t, "skipped", err.Error()); e != nil {
+						failures <- e
+						return
+					}
+					continue
+				}
+				if err := save(t, "restarting", ""); err != nil {
+					failures <- err
+					cancel()
+					return
+				}
+				t.state = "restarting"
+				state, detail := t.restartAndVerify(ctx, remote, profile)
+				if err := save(t, state, detail); err != nil {
+					failures <- err
+					cancel()
+					return
+				}
+			}
+		}()
 	}
-
-	for _, ldc := range enabledLDCs {
-		wg.Add(1)
-		hub := cloneSentryHub(nil)
-		go func(name, host string) {
-			defer wg.Done()
-			defer recoverBackgroundPanic(hub, map[string]string{"operation": "restart-ldc", "server": name})
-			restartService(name, LDCRole, host)
-		}(ldc.Name, ldc.Host)
-	}
-
 	wg.Wait()
+	close(failures)
+	return <-failures
+}
+
+func (t restartTarget) restartAndVerify(ctx context.Context, remote remoteCommand, profile string) (string, string) {
+	cmd, _, err := restartCommands(profile, t.role)
+	if err != nil {
+		return "failed", err.Error()
+	}
+	command, cancel := context.WithTimeout(ctx, 30*time.Second)
+	_, commandErr := remote(command, t.host, cmd)
+	cancel()
+	// A lost SSH acknowledgement can follow a successful restart. Observe the
+	// worker in a separate window without issuing a second command.
+	probe, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := t.waitForReplacement(probe); err != nil {
+		return "timed out", errors.Join(commandErr, err).Error()
+	}
+	if commandErr != nil {
+		return "ready", "verified replacement after SSH error: " + commandErr.Error()
+	}
+	return "ready", ""
+}
+
+func reconcileRestart(ctx context.Context, targets []restartTarget, save saveTarget) error {
+	for _, t := range targets {
+		switch t.state {
+		case "queued":
+			if err := save(t, "skipped", "previous executor interrupted before dispatch"); err != nil {
+				return err
+			}
+		case "restarting":
+			call, cancel := context.WithTimeout(ctx, 30*time.Second)
+			err := t.waitForReplacement(call)
+			cancel()
+			state, detail := "ready", "verified after executor interruption"
+			if err != nil {
+				state, detail = "failed", err.Error()
+			}
+			if err := save(t, state, detail); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
-func restartService(name string, role ServerRole, host string) {
-	message := fmt.Sprintf("Restarting services on %s", name)
-	logger.Slog.Info(message)
-	sshClient, err := sshClientCreator("duck", host)
+func runRestartSSH(ctx context.Context, host, cmd string) (string, error) {
+	user := os.Getenv("DUCK_RESTART_USER")
+	if user == "" {
+		user = "dateuser"
+		if profile := os.Getenv("DUCK_RESTART_PROFILE"); profile == "" || profile == "next100" {
+			user = "duck"
+		}
+	}
+	dir := os.Getenv("DUCK_RESTART_SSH_DIR")
+	if dir == "" {
+		dir = filepath.Join(os.Getenv("HOME"), ".ssh")
+	}
+	key, err := os.ReadFile(filepath.Join(dir, "id_rsa"))
 	if err != nil {
-		message := fmt.Errorf("could not restart services on %s: %w", name, err)
-		logger.Slog.Error(message.Error())
-		return
+		return "", err
 	}
-	defer sshClient.Close()
-
-	err = restartDuckSSH(sshClient, name, role)
+	signer, err := ssh.ParsePrivateKey(key)
 	if err != nil {
-		// Error already logged in restartDuckSSH
-		return
+		return "", err
 	}
-}
-
-func restartDuckSSH(sshClient SSHClient, name string, role ServerRole) error {
-	// Running sudo over ssh raises an error:
-	// sudo: sorry, you must have a tty to run sudo
-	// To fix this, comment the following line in /etc/sudoers:
-	// #Defaults    requiretty
-	var cmd string
-	switch role {
-	case GDCRole:
-		cmd = "docker compose --project-directory /home/duck/duck-daq -p duck-daq restart gdc"
-	case LDCRole:
-		cmd = "docker compose --project-directory /home/duck/duck-daq -p duck-daq restart ldc"
-	}
-	out, err := sshClient.Run(cmd)
+	verify, err := knownhosts.New(filepath.Join(dir, "known_hosts"))
 	if err != nil {
-		message := fmt.Errorf("could not restart %s services: %w", name, err)
-		logger.Slog.Error(message.Error())
-		return err
+		return "", err
 	}
-	output := string(out)
-	output = strings.ReplaceAll(output, "[31m", "")
-	output = strings.ReplaceAll(output, "[32m", "")
-	output = strings.ReplaceAll(output, "[39m", "")
-
-	message := fmt.Sprintf("%s:\n %s", name, output)
-	logger.Slog.Info(message)
-	return nil
-}
-
-func NewSshClient(user string, host string) (*goph.Client, error) {
-	// Start new ssh connection with private key.
-	keyPath := fmt.Sprintf("%s/.ssh/id_rsa", os.Getenv("HOME"))
-	auth, err := goph.Key(keyPath, "")
+	port := os.Getenv("DUCK_RESTART_SSH_PORT")
+	if port == "" {
+		port = "22"
+	}
+	addr := net.JoinHostPort(host, port)
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-
-	client, err := goph.New(user, host, auth)
-
-	// Defer closing the network connection.
-	//	defer client.Close()
-	return client, err
+	defer conn.Close()
+	if deadline, ok := ctx.Deadline(); ok {
+		if err := conn.SetDeadline(deadline); err != nil {
+			return "", err
+		}
+	}
+	c, ch, req, err := ssh.NewClientConn(conn, addr, &ssh.ClientConfig{User: user, Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)}, HostKeyCallback: verify})
+	if err != nil {
+		return "", err
+	}
+	client := ssh.NewClient(c, ch, req)
+	defer client.Close()
+	session, err := client.NewSession()
+	if err != nil {
+		return "", err
+	}
+	defer session.Close()
+	out, err := session.Output(cmd)
+	return strings.TrimSpace(string(out)), err
 }
