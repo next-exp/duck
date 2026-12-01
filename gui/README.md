@@ -530,3 +530,9 @@ from 10 to 2000; omitting it retains the normal width-based point budget.
 At viewport widths of at least 1200 pixels, configurations with up to four
 GDCs/LDCs in total show a combined statistics table beside a smaller plot.
 Larger configurations and narrower screens keep the table above the plot.
+
+## Panels for the FPGA controller
+
+The DUCK web app serves `/daq/panels/monitoring` and `/daq/panels/configuration` for embedding. Monitoring displays worker statistics, rate history and live DUCK log messages. Configuration uses the same detector, decoder and TOPI forms and Connect API as the standalone Configuration page. Both panels use the API and WebSocket addresses configured for this DUCK frontend.
+
+A parent window can send `{type: "duck.panel.identify"}` to the DUCK origin. A panel replies to that parent origin with `{type: "duck.panel.ready", panel: "monitoring" | "configuration"}`. The acknowledgement identifies the loaded web page. Worker readiness for FPGA Start is provided separately by the run lifecycle API.

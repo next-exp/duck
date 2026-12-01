@@ -8,7 +8,7 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   // Only run tests that use the custom fixtures
-  testMatch: ['**/run-control-statistics.spec.ts', '**/lifecycle.spec.ts'],
+  testMatch: ['**/run-control-statistics.spec.ts', '**/lifecycle.spec.ts', '**/panels.spec.ts'],
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */

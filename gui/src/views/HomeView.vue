@@ -9,6 +9,7 @@ import RateHistory from '@/components/RateHistory.vue';
 import { computed } from 'vue';
 import { useGDCStore } from '@/stores/gdc';
 import { useLDCStore } from '@/stores/ldc';
+defineProps<{ monitoringOnly?: boolean }>()
 const gdcStore = useGDCStore();
 const ldcStore = useLDCStore();
 const compactOverview = computed(() => {
@@ -22,7 +23,7 @@ const compactOverview = computed(() => {
     <CheckConnection />
     <CheckDisabled />
     <div class="flex gap-2 justify-center">
-      <RunControl />
+      <RunControl v-if="!monitoringOnly" />
       <Status />
     </div>
     <div class="run-overview" :class="{ 'run-overview--compact': compactOverview }" data-testid="run-overview">
