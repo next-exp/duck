@@ -32,6 +32,7 @@ func ProcessMetrics(metrics chan int, logger DuckLogger,
 	eventCounter prometheus.Gauge, sizeCounter prometheus.Gauge, ctx context.Context,
 	tickerProvider TickerProvider) {
 	ticker := tickerProvider.NewTicker(1000 * time.Millisecond)
+	defer ticker.Stop()
 	totalSize := 0
 	evtCounter := 0
 
@@ -87,7 +88,10 @@ func ProcessMetrics(metrics chan int, logger DuckLogger,
 				continue
 			}
 			logger.Metric(string(message))
-		case size := <-metrics:
+		case size, ok := <-metrics:
+			if !ok {
+				return
+			}
 			if size < 0 {
 				// Log warning about negative value
 				logger.Slog.Log(ctx, slog.LevelWarn, fmt.Sprintf("Ignoring negative metric size: %d", size))

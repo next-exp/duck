@@ -464,3 +464,36 @@ rpc/
 - `ldcRPC/` - Implements RunControl service (LDC)
 - `gdcRPC/` - Implements RunControl service (GDC)
 - `gui/` - Uses DuckAPI TypeScript client
+
+## Versioned run control
+
+Apply `database/migrations/20261201_run_lifecycle.sql` once during an idle
+maintenance window. The fresh database schema includes it. Upgrade every LDC,
+GDC and API process together before enabling coordinated acquisition in NEXT-DAQ.
+The API serves Connect JSON under `/daq/apiService.RunLifecycleV2/`.
+The worker service is `rpcControl.LifecycleWorkerV2`.
+
+| Method | Input | Result |
+| --- | --- | --- |
+| GetRunControlState | Empty | Current instance, revision, allowed actions, stage observations and most recent operation |
+| PrepareRun | New request UUID and displayed idle revision | Durable preparation operation and allocated run instance |
+| ClaimAcquisition | New request UUID and verified ready instance UUID | Serialized external FPGA handoff, phase acquiring |
+| StopRunInstance | New request UUID and displayed ready or acquiring instance UUID | Targeted stop operation |
+| AbortPreparation | New request UUID and displayed preparing instance UUID | Targeted cleanup operation |
+| GetOperation | Original request UUID | Recorded operation outcome |
+| GetRunInstance | Run instance UUID | Original run, worker observations and final counter availability |
+
+A fresh client first calls GetRunControlState with an empty message. An operator
+can start from idle or stop or abort the displayed instance from any browser.
+On a precondition conflict, refresh the snapshot and obtain a new operator
+decision. Automated completion jobs always retain their original target.
+Reuse a request ID and its identical input to resolve uncertain delivery.
+A worker slot is specific to one process lifetime and acquisition. Release also
+invalidates a pending start at that slot.
+
+The API reconciles durable reservations after a restart. Readiness requires
+all enabled workers to acknowledge the same configuration hash and instance
+after their listeners, connections and configured writers initialize. On failure
+or cancellation, the operation includes stage history and cleanup progress.
+An unreachable worker can keep cleanup pending until ownership is established.
+Final statistics carry an explicit availability flag if a process restarted.

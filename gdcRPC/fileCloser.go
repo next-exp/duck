@@ -78,7 +78,7 @@ func createFileCloserChannels(chSize int) FileCloserChannels {
 		EvtWritten:   make(chan int, chSize),
 		EvtWithError: make(chan int, chSize),
 		DataEnd:      make(chan bool, chSize),
-		CloseFiles:   make(chan bool, chSize),
+		CloseFiles:   make(chan bool, max(2, chSize)),
 	}
 	return fileCloser
 }

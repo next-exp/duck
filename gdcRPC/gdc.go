@@ -25,15 +25,29 @@ func gdcServer(s *server, configFilename string, serverName string) {
 	for {
 		// Wait for run to start
 		s.runActiveCond.L.Lock()
-		for !s.runActive {
+		for !s.runActive && !s.startPending {
 			s.runActiveCond.Wait()
 		}
+		s.startPending = false
 		s.runActiveCond.L.Unlock()
 
 		// Re-read configuration for each run (in case it changed)
+		runContext := s.getContext()
+		if runContext.Err() != nil {
+			s.setState(duck.INITIALIZED)
+			continue
+		}
+		attempt := duck.Attempt(runContext)
 		configuration, err := duck.ReadConfiguration(configFilename, nil, nil)
+		if err == nil {
+			err = attempt.Verify(configuration)
+			if err == nil {
+				err = runContext.Err()
+			}
+		}
 		if err != nil {
 			message := fmt.Sprintf("Error reading configuration %s", err.Error())
+			attempt.Fail(fmt.Errorf("%s", message))
 			s.logger.Slog.Error(message)
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -44,6 +58,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		gdcConfiguration, err := duck.GetGDCConfiguration(configuration.GDCs, serverName)
 		if err != nil {
 			message := fmt.Sprintf("Error reading GDC configuration %s", err.Error())
+			attempt.Fail(fmt.Errorf("%s", message))
 			s.logger.Slog.Error(message)
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -69,10 +84,15 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		s.ctx = context.WithValue(s.ctx, "decoderConfig", configuration.Decoder)
 		s.ctxMutex.Unlock()
 
-		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber)
+		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber, attempt)
 
 		if gdcConfiguration.Decode {
-			setupDecoder(s, configuration.RunNumber)
+			if err := setupDecoder(s, configuration.RunNumber); err != nil {
+				s.stopOnLocalError(err.Error())
+				s.setState(duck.INITIALIZED)
+				continue
+			}
+			attempt.Confirm(duck.GDCDecoder)
 		}
 
 		// Resolve the string address to a TCP address (on each run to allow port changes)
@@ -105,6 +125,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 
 		if listenErr != nil {
 			message := fmt.Errorf("error starting TCP listener after retries: %w", listenErr)
+			attempt.Fail(message)
 			s.logger.Slog.Error(message.Error())
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -116,6 +137,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		if !ok {
 			listener.Close()
 			message := fmt.Errorf("expected TCPListener")
+			attempt.Fail(message)
 			s.logger.Slog.Error(message.Error())
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -124,6 +146,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 			continue
 		}
 
+		attempt.Confirm(duck.GDCListener)
 		dataChBufferSize := configuration.Duck.DataCh
 		dataChannel := make(chan LDCData, dataChBufferSize)
 
@@ -143,7 +166,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		}()
 
 		// Transition to RUNNING state once TCP listener is ready
-		s.setState(duck.RUNNING)
+		// readData publishes RUNNING after the initial output writers have opened.
 
 		// Wait for stop signal
 		s.runActiveCond.L.Lock()
@@ -182,7 +205,10 @@ func acceptTCPConnections(s *server, listener *net.TCPListener, dataChannel chan
 	}
 	ldcConnectionOpenChan := make(chan net.Addr, tcpConnChBufferSize)
 	ldcConnectionCloseChan := make(chan net.Addr, tcpConnChBufferSize)
-	go ldcConnectionMonitor(s, ldcConnectionOpenChan, ldcConnectionCloseChan)
+	var handlers sync.WaitGroup
+	defer handlers.Wait()
+	handlers.Add(1)
+	go func() { defer handlers.Done(); ldcConnectionMonitor(s, ldcConnectionOpenChan, ldcConnectionCloseChan) }()
 
 	for {
 		select {
@@ -205,8 +231,21 @@ func acceptTCPConnections(s *server, listener *net.TCPListener, dataChannel chan
 				return
 			}
 			// Handle new connections in a Goroutine for concurrency
-			ldcConnectionOpenChan <- conn.RemoteAddr()
-			go handleConnection(s, conn, dataChannel, ldcConnectionCloseChan)
+			ctx := s.getContext()
+			select {
+			case ldcConnectionOpenChan <- conn.RemoteAddr():
+			case <-ctx.Done():
+				conn.Close()
+				return
+			}
+			handlers.Add(1)
+			go func() {
+				defer handlers.Done()
+				defer conn.Close()
+				stop := context.AfterFunc(ctx, func() { conn.Close() })
+				defer stop()
+				handleConnection(s, conn, dataChannel, ldcConnectionCloseChan)
+			}()
 		}
 	}
 }
@@ -227,7 +266,12 @@ func ldcConnectionMonitor(s *server, ldcConnectionOpenChan chan net.Addr,
 				s.setState(duck.STOPPING)
 			}
 			if len(ldcConnections) == 0 {
-				s.stopOnLocalError("No LDC connections, stopping GDC")
+				if duck.Attempt(s.getContext()) != nil {
+					// The coordinator distinguishes normal drain from an unexpected disconnect.
+					s.stop()
+				} else {
+					s.stopOnLocalError("No LDC connections, stopping GDC")
+				}
 			}
 		}
 	}

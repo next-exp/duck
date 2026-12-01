@@ -24,6 +24,7 @@ const (
 )
 
 type Message struct {
+	RunInstanceID string      `json:"runInstanceId,omitempty"`
 	Timestamp     time.Time   `json:"timestamp"`
 	Host          string      `json:"host"`
 	Type          MessageType `json:"type"`
@@ -95,8 +96,11 @@ func (l DuckLogger) Fatalf(message string, args ...interface{}) {
 	os.Exit(1)
 }
 
-func AddRunNumberToLogger(logger *DuckLogger, run int) {
+func AddRunNumberToLogger(logger *DuckLogger, run int, attempt ...*WorkerAttempt) {
 	newLogger := NewDuckLoggerWithRun(logger.Host, run, logger.Subscription, logger.LogLevel)
+	if len(attempt) > 0 {
+		newLogger.Slog.Handler().(*EventidHandler).attempt = attempt[0]
+	}
 	logger.Slog = newLogger.Slog
 	logger.RunNumber = run
 }
@@ -170,6 +174,7 @@ var LevelNames = map[slog.Leveler]string{
 }
 
 type EventidHandler struct {
+	attempt *WorkerAttempt
 	slog.Handler
 	Host         string
 	Subscription *centrifuge.Subscription
@@ -208,6 +213,12 @@ func (h *EventidHandler) Handle(ctx context.Context, r slog.Record) error {
 		Value:         r.Message,
 		StopProcesses: stopProcesses,
 		RunNumber:     h.RunNumber,
+	}
+	if h.attempt != nil {
+		messageData.RunInstanceID = h.attempt.Command.RunInstanceId
+		if stopProcesses {
+			h.attempt.Fail(fmt.Errorf("%s", r.Message))
+		}
 	}
 	if h.publisher != nil {
 		PublishMessage(h.publisher, messageData)

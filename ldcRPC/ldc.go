@@ -17,15 +17,29 @@ func ldcServer(s *server, configFilename string) {
 	for {
 		// Wait for run to start
 		s.runActiveCond.L.Lock()
-		for !s.runActive {
+		for !s.runActive && !s.startPending {
 			s.runActiveCond.Wait()
 		}
+		s.startPending = false
 		s.runActiveCond.L.Unlock()
 
 		// Re-read configuration for each run (in case it changed)
+		runContext := s.getContext()
+		if runContext.Err() != nil {
+			s.setState(duck.INITIALIZED)
+			continue
+		}
+		attempt := duck.Attempt(runContext)
 		configuration, err := duck.ReadConfiguration(configFilename, nil, nil)
+		if err == nil {
+			err = attempt.Verify(configuration)
+			if err == nil {
+				err = runContext.Err()
+			}
+		}
 		if err != nil {
 			message := fmt.Sprintf("Error reading configuration %s", err.Error())
+			attempt.Fail(fmt.Errorf("%s", message))
 			s.logger.Slog.Error(message)
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -36,6 +50,7 @@ func ldcServer(s *server, configFilename string) {
 		ldcConfiguration, err := duck.GetLDCConfiguration(configuration.LDCs, s.ldcName)
 		if err != nil {
 			message := fmt.Sprintf("Error reading LDC configuration %s", err.Error())
+			attempt.Fail(fmt.Errorf("%s", message))
 			s.logger.Slog.Error(message)
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -54,12 +69,18 @@ func ldcServer(s *server, configFilename string) {
 		s.ctx = context.WithValue(s.ctx, "bufferTimeout", configuration.Duck.BufferTimeout)
 		s.ctxMutex.Unlock()
 
-		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber)
+		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber, attempt)
 
 		// Get GDC connection pool
 		enabledGDCs := duck.EnabledGDCs(configuration.GDCs)
+		if attempt != nil && !pingDevices(s, &ProbingFactory{}, ldcConfiguration.Equipments) {
+			s.stopOnLocalError("equipment ping failed")
+			s.setState(duck.INITIALIZED)
+			continue
+		}
 		gdcConnections, err := gdcGDCConnetionPool(enabledGDCs)
 		if err != nil {
+			attempt.Fail(err)
 			s.logger.Slog.Error(err.Error())
 			s.runActiveCond.L.Lock()
 			s.runActive = false
@@ -67,6 +88,8 @@ func ldcServer(s *server, configFilename string) {
 			s.setState(duck.INITIALIZED)
 			continue
 		}
+
+		attempt.Confirm(duck.LDCConnections)
 
 		// This should be buffered
 		equipmentChBufferSize := configuration.Duck.EquipmentCh
@@ -128,7 +151,7 @@ func ldcServer(s *server, configFilename string) {
 		}
 
 		// Transition to RUNNING state once all sockets are ready
-		s.setState(duck.RUNNING)
+		s.markReady()
 
 		// Wait for stop signal
 		s.runActiveCond.L.Lock()
@@ -161,7 +184,20 @@ func readSubEvents(s *server, gdcConnections *[]net.Conn, equipmentDataChannel c
 		return
 	}
 	metrics := make(chan int, metricsChBufferSize)
-	go duck.ProcessMetrics(metrics, s.logger, s.metrics.eventCounter, s.metrics.sizeCounter, s.getContext(), duck.RealTicker{})
+	ctx := s.getContext()
+	metricsDone := make(chan struct{})
+	go func() {
+		defer close(metricsDone)
+		duck.ProcessMetrics(metrics, s.logger, s.metrics.eventCounter, s.metrics.sizeCounter, context.WithoutCancel(ctx), duck.RealTicker{})
+	}()
+	defer func() { close(metrics); <-metricsDone }()
+	// Unblock a pending write to a GDC even when its reader has stopped.
+	interruptWrites := context.AfterFunc(ctx, func() {
+		for _, conn := range *gdcConnections {
+			_ = conn.SetWriteDeadline(time.Now())
+		}
+	})
+	defer interruptWrites()
 
 	// Map: EventID -> EquipmentID -> Data
 	eventData := make(map[int]map[int][]byte)
@@ -244,7 +280,11 @@ func sendDataToGDC(s *server, ldcData []byte, metrics chan int, gdcConnection ne
 	speed := float64(nBytes) / float64(duration.Milliseconds()) * 1000 / 1024 / 1024
 	gdcIdStr := fmt.Sprintf("%d", gdcId)
 	s.metrics.timeToGdcHistogram.With(prometheus.Labels{"gdc": gdcIdStr}).Observe(speed)
-	metrics <- nBytes
+	select {
+	case metrics <- nBytes:
+	case <-s.getContext().Done():
+		return s.getContext().Err()
+	}
 	return err
 }
 

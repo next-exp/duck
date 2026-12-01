@@ -43,7 +43,10 @@ func handleConnection(s *server, conn net.Conn, dataChannel chan LDCData,
 				s.logger.Slog.Debug("closing connection, received EOF from LDC")
 				//cancelCtx, _ := s.ctx.Value("cancelCtx").(context.CancelFunc)
 				//cancelCtx()
-				ldcConnectionCloseChan <- conn.RemoteAddr()
+				select {
+				case ldcConnectionCloseChan <- conn.RemoteAddr():
+				case <-s.getContext().Done():
+				}
 				return
 			default:
 				message := fmt.Errorf("error reading data from LDC: %w", err)
@@ -142,7 +145,11 @@ func processData(s *server, nRead int, tmp []byte, data *[][]byte, dataChannel c
 			ldcID:   int(ldcID),
 			Data:    wholeData,
 		}
-		dataChannel <- ldcData
+		select {
+		case dataChannel <- ldcData:
+		case <-s.getContext().Done():
+			return s.getContext().Err()
+		}
 
 		// Reset everything for the next event
 		*count = 0

@@ -12,6 +12,7 @@ import (
 type apiMetrics struct {
 	queries         database.Querier
 	transition      *RunTransition
+	lifecycle       *DuckAPIServer
 	active          *prometheus.Desc
 	runNumber       *prometheus.Desc
 	readSuccess     *prometheus.Desc
@@ -52,9 +53,18 @@ func (m *apiMetrics) Collect(ch chan<- prometheus.Metric) {
 		ch <- prometheus.MustNewConstMetric(m.active, prometheus.GaugeValue, active)
 	}
 	state, _ := m.transition.Status()
+	status := stateString(state)
+	if m.lifecycle != nil {
+		snapshot, err := m.lifecycle.snapshot(ctx)
+		if err != nil {
+			status = "error"
+		} else {
+			status, _ = legacyPhase(snapshot)
+		}
+	}
 	for _, name := range []string{"idle", "starting", "stopping", "error"} {
 		value := 0.0
-		if name == stateString(state) {
+		if name == status {
 			value = 1
 		}
 		ch <- prometheus.MustNewConstMetric(m.transitionState, prometheus.GaugeValue, value, name)

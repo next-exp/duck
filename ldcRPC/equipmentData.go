@@ -44,7 +44,11 @@ func buildEquipmentData(s *server, bufferData RingBufferData, fragments *[][]byt
 
 			// If there was a sequence counter error, do not send the data
 			if !*evtError {
-				equipmentDataChannel <- eqData
+				select {
+				case equipmentDataChannel <- eqData:
+				case <-s.getContext().Done():
+					return
+				}
 			}
 
 			(*eventID)++

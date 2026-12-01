@@ -12,6 +12,13 @@ config.global.stubs = {
 // Mock ConnectRPC client for all tests
 // Returns default empty values - individual tests can override using mockDuckApiClient
 // For tests needing specific data, use fixtures from '@/test/fixtures/stores'
+const mockLifecycle = {
+  getRunControlState: vi.fn(),
+  prepareRun: vi.fn(),
+  stopRunInstance: vi.fn(),
+  abortPreparation: vi.fn(),
+}
+export { mockLifecycle }
 const mockDuckApiClient = {
   getDecoderConfiguration: vi.fn(() => Promise.resolve({ configuration: {} })),
   getLDCs: vi.fn(() => Promise.resolve({ ldcs: [] })),
@@ -44,6 +51,7 @@ const mockDuckApiClient = {
 
 vi.mock('@/api/client', () => ({
   default: mockDuckApiClient,
+  runLifecycle: mockLifecycle,
   duckApiClient: mockDuckApiClient
 }))
 

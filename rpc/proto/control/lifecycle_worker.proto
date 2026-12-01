@@ -1,0 +1,30 @@
+syntax = "proto3";
+package rpcControl;
+
+option go_package = "github.com/jmbenlloch/next_duck/rpc/control";
+service LifecycleWorkerV2 {
+  rpc Inspect(InspectRequest) returns (WorkerObservation) {}
+  rpc Prepare(WorkerCommand) returns (WorkerObservation) {}
+  rpc Release(WorkerCommand) returns (WorkerObservation) {}
+}
+message InspectRequest {}
+message WorkerCommand {
+  string run_instance_id = 1;
+  int32 run_number = 2;
+  string configuration_revision = 3;
+  // Unique idle slot observed before dispatch. Invalidated by release or reboot.
+  string slot = 4;
+}
+message WorkerObservation {
+  string slot = 1;
+  string run_instance_id = 2;
+  string configuration_revision = 3;
+  string state = 4;
+  string detail = 5;
+  string name = 6;
+  string role = 7;
+  int64 events = 8;
+  int64 bytes = 9;
+  int64 errors = 10;
+  repeated string ready_components = 11;
+}

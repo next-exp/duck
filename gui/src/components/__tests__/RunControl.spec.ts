@@ -1,28 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia } from 'pinia'
 import RunControl from '../RunControl.vue'
 import { flushPromises, createMockConnectRPCResponse, createMockConnectRPCError } from '@/test/utils'
-import { mockDuckApiClient } from '@/test/setup'
-import { useMessagesStore } from '@/stores/messages'
+import { mockDuckApiClient, mockLifecycle } from '@/test/setup'
 
 describe('RunControl Component', () => {
   let wrapper: VueWrapper<any>
-  let messagesStore: any
-
+  const idle = { revision: 'idle-revision', phase: 'idle', actions: ['start'] }
+  const active = { revision: 'active-revision', phase: 'ready', actions: ['stop'], current: {runNumber: 52, runInstanceId: 'original-instance', services: []} }
+  async function show(state: object) {
+    mockLifecycle.getRunControlState.mockResolvedValue(state)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+  }
+  afterEach(() => wrapper.unmount())
   beforeEach(async () => {
     const pinia = createPinia()
-    setActivePinia(pinia)
-    
-    messagesStore = useMessagesStore()
-    // Set store state to enable buttons
-    messagesStore.controlEnabled = true
-    messagesStore.startRunEnabled = true
-    messagesStore.stopRunEnabled = true
-    messagesStore.waitForSummaries = false
-    
     vi.clearAllMocks()
-
+    mockLifecycle.getRunControlState.mockResolvedValue(idle)
     // Create the component
     wrapper = mount(RunControl, {
       global: {
@@ -60,24 +56,25 @@ describe('RunControl Component', () => {
   describe('button interactions', () => {
     it('should call start API when start button clicked', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.startRun.mockResolvedValue(createMockConnectRPCResponse({}))
+      mockLifecycle.prepareRun.mockResolvedValue(createMockConnectRPCResponse({}))
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       await startButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.startRun).toHaveBeenCalledWith({})
+      expect(mockLifecycle.prepareRun).toHaveBeenCalledWith({requestId:expect.any(String),expectedIdleRevision:idle.revision})
     })
 
     it('should call stop API when stop button clicked', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.stopRun.mockResolvedValue(createMockConnectRPCResponse({}))
+      mockLifecycle.stopRunInstance.mockResolvedValue(createMockConnectRPCResponse({}))
 
+      await show(active)
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
       await stopButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.stopRun).toHaveBeenCalledWith({})
+      expect(mockLifecycle.stopRunInstance).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:"original-instance"})
     })
 
     it('should call force stop API when force stop button clicked', async () => {
@@ -107,7 +104,7 @@ describe('RunControl Component', () => {
     it('should handle start run error correctly', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
       const errorMessage = 'Start failed'
-      mockDuckApiClient.startRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
+      mockLifecycle.prepareRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       await startButton.trigger('click')
@@ -115,22 +112,43 @@ describe('RunControl Component', () => {
       await wrapper.vm.$nextTick()
 
       // Error should be stored in the component's errorMsg ref
-      expect(wrapper.vm.errorMsg).toBe(errorMessage)
+      expect(wrapper.vm.errorMsg).toContain(errorMessage)
     })
 
     it('should handle stop run error correctly', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
       const errorMessage = 'Stop failed'
-      mockDuckApiClient.stopRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
+      mockLifecycle.stopRunInstance.mockRejectedValue(createMockConnectRPCError(errorMessage))
 
+      await show(active)
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
       await stopButton.trigger('click')
       await flushPromises()
       await wrapper.vm.$nextTick()
 
       // Error should be stored in the component's errorMsg ref
-      expect(wrapper.vm.errorMsg).toBe(errorMessage)
+      expect(wrapper.vm.errorMsg).toContain(errorMessage)
     })
+  })
+
+  it('recovers preparation after reload and targets abort without a Start request ID', async () => {
+    wrapper.unmount()
+    mockLifecycle.getRunControlState.mockResolvedValue({...active,phase:'preparing',actions:['abort']})
+    wrapper = mount(RunControl)
+    await flushPromises()
+    await wrapper.get('input').setValue(true)
+    await wrapper.get('[data-testid="abort-run-button"]').trigger('click')
+    expect(mockLifecycle.abortPreparation).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:'original-instance'})
+  })
+
+  it('refreshes after a mismatch and leaves the newer run for a separate click', async () => {
+    await show(active)
+    mockLifecycle.stopRunInstance.mockRejectedValueOnce(new Error('instance changed'))
+    mockLifecycle.getRunControlState.mockResolvedValue({...active,current:{...active.current,runInstanceId:'new-instance'}})
+    await wrapper.get('[data-testid="stop-run-button"]').trigger('click')
+    await flushPromises()
+    expect(mockLifecycle.stopRunInstance).toHaveBeenCalledTimes(1)
+    expect(mockDuckApiClient.stopRun).not.toHaveBeenCalled()
   })
 
   describe('control toggle', () => {
