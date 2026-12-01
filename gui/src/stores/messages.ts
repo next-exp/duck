@@ -207,8 +207,10 @@ export const useMessagesStore = defineStore("messages", () => {
     resetCounters(ldcs.value as Array<GDC | LDC>)
   })
 
+  const renewingToken = "Retrying telemetry token renewal";
   async function getToken() {
     const response = await duckApiClient.getToken({});
+    if (warningCentrifuge.value === renewingToken) warningCentrifuge.value = "";
     return response.token;
   }
 
@@ -259,6 +261,10 @@ export const useMessagesStore = defineStore("messages", () => {
     });
 
     centrifuge.on("error", function (ctx: any) {
+      if (ctx.type === "refreshToken" || ctx.type === "refresh") {
+        warningCentrifuge.value = renewingToken;
+        return;
+      }
       errorCentrifuge.value = "Error in server connection, retrying...";
       warningCentrifuge.value = "";
       console.log("error on centrifuge connection");

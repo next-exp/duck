@@ -571,6 +571,17 @@ describe('Messages Store', () => {
       expect(mockDuckApiClient.getProcessStates).toHaveBeenCalledWith({})
     })
 
+    it('clears a token renewal warning after issuance on the existing connection', async () => {
+      centrifugeEventHandlers.error({type:'refreshToken'})
+      expect(store.warningCentrifuge).toContain('token renewal')
+      const { Centrifuge } = await import('centrifuge')
+      const options = vi.mocked(Centrifuge).mock.calls[0][1]!
+      mockDuckApiClient.getToken.mockResolvedValueOnce({token:'renewed'})
+      expect(await options.getToken!({})).toBe('renewed')
+      expect(store.warningCentrifuge).toBe('')
+      expect(store.errorCentrifuge).toBe('')
+    })
+
     it('should handle connecting event', async () => {
       const connectingHandler = await getEventHandler('connecting')
 
