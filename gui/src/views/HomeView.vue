@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { can } from '@/api/session'
 import CheckConnection from '@/components/CheckConnection.vue';
 import CheckDisabled from '@/components/CheckDisabled.vue';
 import LogMessages from '@/components/LogMessages.vue'
@@ -22,7 +23,7 @@ const compactOverview = computed(() => {
     <CheckConnection />
     <CheckDisabled />
     <div class="flex gap-2 justify-center">
-      <RunControl />
+      <RunControl :can-control="can('run_control')" />
       <Status />
     </div>
     <div class="run-overview" :class="{ 'run-overview--compact': compactOverview }" data-testid="run-overview">

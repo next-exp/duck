@@ -5,6 +5,7 @@ test.use({ video: 'off', launchOptions: { executablePath: process.env.PLAYWRIGHT
 test('a fresh browser can stop a run it discovered after reload and start the next run', async ({page}) => {
   let phase = 'ready'
   const commands: Array<{method: string, input: Record<string,string>}> = []
+  await page.route('**/apiService.Auth/GetAuthStatus', route => route.fulfill({ json: {enabled:false} }))
   await page.route('**/apiService.DuckAPI/*', route => route.fulfill({ json: {} }))
   await page.route('**/apiService.DuckAPI/GetRunNumber', route =>
     route.fulfill({ json: {runNumber: phase === 'ready' ? 52 : 53} }))

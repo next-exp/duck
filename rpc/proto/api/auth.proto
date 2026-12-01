@@ -1,0 +1,44 @@
+syntax = "proto3";
+package apiService;
+option go_package = "github.com/jmbenlloch/next_duck/rpc/api";
+
+import "google/protobuf/empty.proto";
+
+service Auth {
+  rpc GetAuthStatus(google.protobuf.Empty) returns (AuthStatus);
+  rpc Login(LoginRequest) returns (BrowserSession);
+  rpc Refresh(RefreshRequest) returns (BrowserSession);
+  rpc Logout(RefreshRequest) returns (google.protobuf.Empty);
+  rpc GetIdentity(google.protobuf.Empty) returns (Account);
+  rpc ListUsers(google.protobuf.Empty) returns (Users);
+  rpc SaveUser(SaveUserRequest) returns (Account);
+  rpc DeleteUser(UserKey) returns (google.protobuf.Empty);
+  rpc ListServiceTokens(google.protobuf.Empty) returns (ServiceTokens);
+  rpc CreateServiceToken(CreateTokenRequest) returns (IssuedToken);
+  rpc RevokeServiceToken(TokenKey) returns (google.protobuf.Empty);
+}
+
+message AuthStatus { bool enabled = 1; }
+message LoginRequest { string username = 1; string password = 2; }
+message RefreshRequest { string refresh_token = 1; }
+message BrowserSession {
+  string access_token = 1;
+  string refresh_token = 2;
+  int32 expires_in = 3;
+  Account user = 4;
+}
+// Read access is implicit. Additional roles are independent.
+message Account {
+  string username = 1;
+  repeated string roles = 2;
+  bool disabled = 3;
+  bool service_account = 4;
+}
+message Users { repeated Account users = 1; }
+message UserKey { string username = 1; }
+message SaveUserRequest { Account user = 1; string password = 2; bool create = 3; }
+message CreateTokenRequest { string username = 1; string label = 2; uint32 valid_days = 3; }
+message IssuedToken { string token = 1; }
+message ServiceToken { string id = 1; string username = 2; string label = 3; string expires_at = 4; }
+message ServiceTokens { repeated ServiceToken tokens = 1; }
+message TokenKey { string id = 1; }

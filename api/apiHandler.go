@@ -10,15 +10,17 @@ import (
 
 // DuckAPIServer implements DuckAPIHandler interface
 type DuckAPIServer struct {
-	historyDB        *sql.DB
-	queries          database.Querier
-	rpcClient        RPCClient
-	configFilename   string
-	centrifugalToken string
-	devVersion       bool
-	restartRemote    remoteCommand
-	topiHTTPClient   *http.Client
-	topiPublisher    topiPublisher
+	authEnabled       bool
+	messageSigningKey string
+	historyDB         *sql.DB
+	queries           database.Querier
+	rpcClient         RPCClient
+	configFilename    string
+	centrifugalToken  string
+	devVersion        bool
+	restartRemote     remoteCommand
+	topiHTTPClient    *http.Client
+	topiPublisher     topiPublisher
 }
 
 // NewDuckAPIServer creates a new DuckAPIServer instance

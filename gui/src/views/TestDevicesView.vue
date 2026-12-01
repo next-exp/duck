@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, type Ref } from 'vue'
+import { can } from '@/api/session'
+import { ref, onMounted, onUnmounted, type Ref } from 'vue'
 import { duckApiClient } from '@/api/client'
 import AlertError from '@/components/AlertError.vue'
 import AlertSuccess from '@/components/AlertSuccess.vue'
@@ -181,13 +182,17 @@ function getRateInHz(device: any): number {
   return 0
 }
 
+let timer: ReturnType<typeof setInterval>
+let mounted = true
+onUnmounted(() => { mounted = false; clearInterval(timer) })
 onMounted(async () => {
   await loadDevices()
   await loadDeviceStates()
   await loadAllStatistics()
 
   // Auto-refresh every 5 seconds
-  setInterval(async () => {
+  if (!mounted) return
+  timer = setInterval(async () => {
     if (!loading.value) {
       await loadDeviceStates()
       await loadAllStatistics()
@@ -202,7 +207,7 @@ onMounted(async () => {
       <div class="bg-slate-300 flex flex-col gap-4 p-4 rounded-md">
         <div class="flex justify-between items-center">
           <h1 class="text-2xl font-bold">Test Device Control</h1>
-          <div class="form-control">
+          <div v-if="can('run_control')" class="form-control">
             <label class="label flex gap-2" for="lock-controls">
               <input type="checkbox" v-model="enabledControlButtons" id="lock-controls" class="toggle toggle-md" />
               <span v-if="enabledControlButtons" class="label-text">Disable control</span>
@@ -220,6 +225,7 @@ onMounted(async () => {
 
         <div class="flex flex-wrap gap-2">
           <button
+            v-if="can('run_control')"
             :disabled="!enabledControlButtons || loading || devices.length === 0"
             @click="startAllDevices"
             class="btn btn-success"
@@ -230,6 +236,7 @@ onMounted(async () => {
           </button>
 
           <button
+            v-if="can('run_control')"
             :disabled="!enabledControlButtons || loading || devices.length === 0"
             @click="stopAllDevices"
             class="btn btn-error"

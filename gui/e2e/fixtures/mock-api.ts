@@ -120,6 +120,7 @@ export const test = base.extend<{
     await page.addInitScript(webSocketMockScript)
 
     // ConnectRPC endpoints - URLs are /apiService.DuckAPI/MethodName
+    await page.route('**/apiService.Auth/GetAuthStatus', route => fulfillJson(route, {enabled:false}))
     await page.route('**/apiService.DuckAPI/GetGDCs', async route => {
       await fulfillJson(route, { gdcs: mockGDCs })
     })
