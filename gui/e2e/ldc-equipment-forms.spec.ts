@@ -29,37 +29,14 @@ test.describe('LDC Configuration Form', () => {
     }
   })
 
-  test('should validate port numbers for LDC', async ({ page }) => {
-    const grpcPortInput = page.locator('input[id*="grpc"][id*="port"]').first()
-    
-    if (await grpcPortInput.count() > 0) {
-      // Test out of range port
-      await grpcPortInput.fill('99999')
-      
-      const submitButton = page.locator('button').filter({ hasText: /submit|save/i }).first()
-      await submitButton.click()
-      
-      // Check for port validation error
-      await expect(page.locator('text=/port.*range|invalid port/i')).toBeVisible({ timeout: 5000 })
-    }
-  })
-
-  test('should validate prometheus port separately', async ({ page }) => {
-    const prometheusPortInput = page.locator('input[id*="prometheus"][id*="port"]').first()
-    
-    if (await prometheusPortInput.count() > 0) {
-      await prometheusPortInput.fill('-100')
-      
-      const submitButton = page.locator('button').filter({ hasText: /submit|save/i }).first()
-      if (await submitButton.count() > 0) {
-        await submitButton.click({ force: true })
-
-        await expect(page.locator('.text-red-600')).toHaveCount({ min: 1 })
-      }
-    } else {
-      test.skip(true, 'Prometheus port input not available')
-    }
-  })
+  for (const [field, invalid] of [['grpc', '99999'], ['prometheus', '-100']]) {
+    test(`should reject an out-of-range LDC ${field} port`, async ({ page }) => {
+      await page.getByRole('tab', {name: 'LDCs'}).click()
+      await page.getByTestId(`ldc-${field}-port-input-1`).fill(invalid)
+      await page.getByTestId('ldc-submit-button-1').click()
+      await expect(page.getByText('Port must be in the range 0–65535', {exact: true})).toBeVisible()
+    })
+  }
 
   test('should successfully create LDC with valid data', async ({ page }) => {
     await page.route('**/ldc', async route => {
