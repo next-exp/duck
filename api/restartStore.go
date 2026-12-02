@@ -199,7 +199,11 @@ func (s *DuckAPIServer) executeRestart(ctx context.Context, id string) error {
 	for _, t := range targets {
 		switch t.state {
 		case "ready":
-		case "failed", "skipped", "timed out":
+		case "unconfirmed":
+			// Keep the operation accepted and the lifecycle reservation intact.
+			// Target observations were journaled outside this transaction.
+			return nil
+		case "failed", "skipped":
 			problems = errors.Join(problems, fmt.Errorf("%s: %s (%s)", t.name, t.state, t.detail))
 		default:
 			return fmt.Errorf("restart %s has unfinished target %s", id, t.name)

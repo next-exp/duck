@@ -61,7 +61,7 @@ func (m *apiMetrics) Collect(ch chan<- prometheus.Metric) {
 			status = transitionMetricState(snapshot)
 		}
 	}
-	for _, name := range []string{"idle", "starting", "stopping", "error"} {
+	for _, name := range []string{"idle", "starting", "stopping", "restarting", "error"} {
 		value := 0.0
 		if name == status {
 			value = 1
@@ -73,6 +73,8 @@ func (m *apiMetrics) Collect(ch chan<- prometheus.Metric) {
 func transitionMetricState(snap *pb.ControlSnapshot) string {
 	phase := "idle"
 	switch snap.Phase {
+	case "restarting":
+		phase = "restarting"
 	case "preparing":
 		phase = "starting"
 	case "aborting", "stopping", "failing":

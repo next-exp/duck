@@ -17,13 +17,15 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	worker "github.com/jmbenlloch/next_duck/rpc/control"
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/stretchr/testify/require"
 )
 
 type restartWorkerFixture struct {
 	controlconnect.UnimplementedLifecycleWorkerV2Handler
-	mu                sync.Mutex
-	name, slot, state string
+	mu                      sync.Mutex
+	name, role, slot, state string
 }
 
 func (w *restartWorkerFixture) Inspect(context.Context, *connect.Request[worker.InspectRequest]) (*connect.Response[worker.WorkerObservation], error) {
@@ -32,7 +34,7 @@ func (w *restartWorkerFixture) Inspect(context.Context, *connect.Request[worker.
 	if w.state == "offline" {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("offline"))
 	}
-	return connect.NewResponse(&worker.WorkerObservation{Name: w.name, Role: "gdc", State: w.state, Slot: w.slot}), nil
+	return connect.NewResponse(&worker.WorkerObservation{Name: w.name, Role: w.role, State: w.state, Slot: w.slot}), nil
 }
 func (w *restartWorkerFixture) reboot() {
 	w.mu.Lock()
@@ -46,13 +48,22 @@ func (w *restartWorkerFixture) setState(state string) {
 }
 func restartFixture(t *testing.T) (restartTarget, *restartWorkerFixture) {
 	t.Helper()
-	w := &restartWorkerFixture{name: "test-gdc"}
+	return restartFixtureAt(t, "gdc", "127.0.0.1")
+}
+func restartFixtureAt(t *testing.T, role, ip string) (restartTarget, *restartWorkerFixture) {
+	t.Helper()
+	w := &restartWorkerFixture{name: "test-" + role, role: role}
 	w.reboot()
 	_, handler := controlconnect.NewLifecycleWorkerV2Handler(w)
-	server := httptest.NewServer(handler)
+	server := httptest.NewUnstartedServer(handler)
+	require.NoError(t, server.Listener.Close())
+	listener, err := net.Listen("tcp4", net.JoinHostPort(ip, "0"))
+	require.NoError(t, err)
+	server.Listener = listener
+	server.Start()
 	t.Cleanup(server.Close)
 	port := server.Listener.Addr().(*net.TCPAddr).Port
-	return restartTarget{name: w.name, role: "gdc", host: "test-host", ip: "127.0.0.1", port: int32(port), state: "queued"}, w
+	return restartTarget{name: w.name, role: role, host: "test-host", ip: ip, port: int32(port), state: "queued"}, w
 }
 
 func TestRestartCommands(t *testing.T) {
@@ -142,6 +153,49 @@ func TestRestartFleetAbortsBeforeFirstCommand(t *testing.T) {
 	require.Equal(t, []string{"skipped", "failed"}, states)
 }
 
+func TestRestartSSHSetupFailureIsTerminal(t *testing.T) {
+	t.Setenv("DUCK_RESTART_SSH_DIR", t.TempDir())
+	target, _ := restartFixture(t)
+	state, detail := target.restartAndVerify(context.Background(), runRestartSSH, "next100")
+	require.Equal(t, "failed", state)
+	require.Contains(t, detail, "SSH command was not dispatched")
+}
+
+func TestRestartFleetSerializesSSHHost(t *testing.T) {
+	t.Setenv("DUCK_RESTART_PROFILE", "next100")
+	gdc, gw := restartFixture(t)
+	ldc, lw := restartFixtureAt(t, "ldc", "127.0.0.2")
+	ldc.host = "TEST-HOST."
+	events := make(chan string, 4)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	remote := func(_ context.Context, _ string, cmd string) (string, error) {
+		events <- cmd
+		switch cmd {
+		case composeProject + " restart gdc":
+			gw.reboot()
+		case composeProject + " restart ldc":
+			lw.reboot()
+		default:
+			return "", errNotDispatched
+		}
+		return "", nil
+	}
+	save := func(target restartTarget, state, _ string) error {
+		if state == "ready" {
+			events <- target.role + " ready"
+		}
+		return nil
+	}
+	require.NoError(t, restartFleet(ctx, []restartTarget{gdc, ldc}, save, remote))
+	close(events)
+	var sequence []string
+	for event := range events {
+		sequence = append(sequence, event)
+	}
+	require.Equal(t, []string{composeProject + " restart gdc", "gdc ready", composeProject + " restart ldc", "ldc ready"}, sequence)
+}
+
 // Set DUCK_RESTART_TEST_DSN to an empty disposable schema initialized with database/schema.sql.
 func TestDurableServiceRestart(t *testing.T) {
 	dsn := os.Getenv("DUCK_RESTART_TEST_DSN")
@@ -154,7 +208,7 @@ func TestDurableServiceRestart(t *testing.T) {
 	otherDB, err := sql.Open("mysql", dsn)
 	require.NoError(t, err)
 	defer otherDB.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
 	defer cancel()
 	var count int
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT (SELECT COUNT(*) FROM gdcs)+(SELECT COUNT(*) FROM ldcs)+(SELECT COUNT(*) FROM runOperations)").Scan(&count))
@@ -253,16 +307,80 @@ func TestDurableServiceRestart(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	_, err = db.ExecContext(ctx, "UPDATE runs SET stop=CURRENT_TIMESTAMP WHERE id=?", numericRun)
 	require.NoError(t, err)
-	// Model an API exit after dispatch was durably recorded and the worker rebooted.
+	// Model an API exit after the dispatch was journaled but before a replacement appeared.
 	r, err := other.RestartServices(ctx, connect.NewRequest(&pb.RestartServicesRequest{}))
 	require.NoError(t, err)
 	ids = append(ids, r.Msg.OperationId)
-	_, err = db.ExecContext(ctx, "UPDATE serviceRestartTargets SET state='restarting',previous_slot=? WHERE operation_id=?", uuid.NewString(), r.Msg.OperationId)
+	_, err = db.ExecContext(ctx, "UPDATE serviceRestartTargets SET state='restarting',previous_slot=? WHERE operation_id=?", w.slot, r.Msg.OperationId)
 	require.NoError(t, err)
-	other.restartRemote = func(context.Context, string, string) (string, error) { return "", errors.New("must not replay SSH") }
+	other.restartRemote = func(context.Context, string, string) (string, error) {
+		t.Error("second controller replayed SSH")
+		return "", errors.New("unexpected SSH command")
+	}
+	require.NoError(t, other.advance(ctx))
+	interrupted, err := s.GetOperation(ctx, connect.NewRequest(&pb.OperationQuery{RequestId: r.Msg.OperationId}))
+	require.NoError(t, err)
+	require.Equal(t, "accepted", interrupted.Msg.Outcome)
+	require.Equal(t, "unconfirmed", interrupted.Msg.RestartTargets[0].State)
+	w.reboot()
 	require.NoError(t, other.advance(ctx))
 	recovered, err := s.GetOperation(ctx, connect.NewRequest(&pb.OperationQuery{RequestId: r.Msg.OperationId}))
 	require.NoError(t, err)
 	require.Equal(t, "succeeded", recovered.Msg.Outcome)
-	require.Contains(t, recovered.Msg.RestartTargets[0].Detail, "interruption")
+	require.Contains(t, recovered.Msg.RestartTargets[0].Detail, "verified replacement")
+
+	// Two RPC addresses share an SSH destination. Lose the first acknowledgement
+	// and keep its original worker alive past the full verification window.
+	ldc, _ := restartFixtureAt(t, "ldc", "127.0.0.2")
+	_, err = db.ExecContext(ctx, "INSERT INTO ldcs(name,hostname,ip,grpc_port,enabled) VALUES(?,?,?,?,1)", ldc.name, ldc.host, ldc.ip, ldc.port)
+	require.NoError(t, err)
+	defer func() {
+		_, err := db.Exec("DELETE FROM ldcs WHERE name=? AND grpc_port=?", ldc.name, ldc.port)
+		require.NoError(t, err)
+	}()
+	lostReply := connect.NewRequest(&pb.RestartServicesRequest{RequestId: uuid.NewString()})
+	r, err = s.RestartServices(ctx, lostReply)
+	require.NoError(t, err)
+	ids = append(ids, r.Msg.OperationId)
+	commands := make(chan string, 2)
+	s.restartRemote = func(_ context.Context, _, cmd string) (string, error) {
+		commands <- cmd
+		return "", errors.New("lost SSH acknowledgement")
+	}
+	require.NoError(t, s.advance(ctx))
+	require.Len(t, commands, 1)
+	require.Equal(t, composeProject+" restart gdc", <-commands)
+	require.NoError(t, other.advance(ctx))
+	pending, err := other.GetRunControlState(ctx, connect.NewRequest(&pb.StateQuery{}))
+	require.NoError(t, err)
+	require.Equal(t, "restarting", pending.Msg.Phase)
+	require.Empty(t, pending.Msg.Actions)
+	require.Equal(t, "accepted", pending.Msg.LatestOperation.Outcome)
+	targets := pending.Msg.LatestOperation.RestartTargets
+	require.Len(t, targets, 2)
+	require.Equal(t, "unconfirmed", targets[0].State)
+	require.Equal(t, "skipped", targets[1].State)
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(newAPIMetrics(other.queries, other))
+	scrape := httptest.NewRecorder()
+	promhttp.HandlerFor(registry, promhttp.HandlerOpts{}).ServeHTTP(scrape, httptest.NewRequest("GET", "/metrics", nil))
+	require.Equal(t, 200, scrape.Code)
+	require.Contains(t, scrape.Body.String(), `duck_api_run_transition_state{state="restarting"} 1`)
+	require.Contains(t, scrape.Body.String(), `duck_api_run_transition_state{state="idle"} 0`)
+	_, err = other.PrepareRun(ctx, connect.NewRequest(&pb.PrepareRequest{RequestId: uuid.NewString(), ExpectedIdleRevision: pending.Msg.Revision}))
+	require.ErrorContains(t, err, "service restart in progress")
+	_, err = other.RestartServices(ctx, connect.NewRequest(&pb.RestartServicesRequest{}))
+	require.ErrorContains(t, err, "service restart in progress")
+	retry, err = other.RestartServices(ctx, lostReply)
+	require.NoError(t, err)
+	require.Equal(t, r.Msg.OperationId, retry.Msg.OperationId)
+	w.reboot()
+	require.NoError(t, other.advance(ctx))
+	after, err = other.snapshot(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "idle", after.Phase)
+	require.NotEqual(t, pending.Msg.Revision, after.Revision)
+	require.Equal(t, "ready", after.LatestOperation.RestartTargets[0].State)
+	require.Equal(t, "skipped", after.LatestOperation.RestartTargets[1].State)
+	require.Equal(t, "failed", after.LatestOperation.Outcome)
 }

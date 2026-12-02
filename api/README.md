@@ -70,7 +70,7 @@ directly; the `/daq/` frontend proxy path is not required. Metrics include:
 | `duck_api_run_active` | 1 when the latest database run has a start time and no stop time; otherwise 0 |
 | `duck_api_run_number` | Latest database run number |
 | `duck_api_run_state_read_success` | 1 when the database lookup succeeded; 0 when it failed |
-| `duck_api_run_transition_state{state="idle|starting|stopping|error"}` | One-hot state of the API's start/stop operation |
+| `duck_api_run_transition_state` | One-hot gauge with a `state` label of `idle`, `starting`, `stopping`, `restarting` or `error` |
 
 On a database lookup failure, `duck_api_run_active` and `duck_api_run_number`
 are omitted from that scrape. An active run means run control recorded it as
@@ -427,12 +427,15 @@ it is not a database or end-to-end latency measurement.
 ### Restarting acquisition services
 
 Apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration and before running this API on an existing database. New schemas include the table.
+If you ran an earlier draft of this restart feature, stop the API controllers and reapply the migration before starting the updated controllers. It restores the reservation for a latest restart that timed out while waiting for a replacement.
 
 `RestartServices` reserves run control in MySQL and returns an operation ID. Clients can supply a UUID `request_id` for retries and the displayed `expected_idle_revision` to reject a stale click. A fresh client reads `GetRunControlState` to discover the current phase and per-target progress. `GetOperation` retrieves an earlier result by ID.
 
 Every controller shares the reservation. While the phase is `restarting`, acquisition commands are unavailable. The API snapshots enabled targets and checks every worker before dispatch. A reachable worker must identify itself, be initialized and have no run owner. For an unreachable Docker worker the API checks its state over SSH. Only a single matching container in the exited or created state qualifies for recovery. A preflight failure marks all untouched targets skipped.
 
-Up to three control hosts restart concurrently. Services sharing a control IP restart sequentially. Completion requires an initialized worker with the expected name and role, no run owner and a new idle slot. If an API exits after dispatch, another API can verify the replacement and report untouched targets as skipped. An uncertain command is never automatically repeated.
+Up to three SSH hosts restart concurrently. Workers with the same configured SSH hostname restart sequentially, even when their RPC addresses differ. Each replacement must report the expected name and role, an initialized state, no run owner and a new idle slot.
+
+If verification times out after dispatch, the target becomes `unconfirmed`. DUCK skips the remaining targets on that SSH host and keeps run control reserved. Any controller can continue checking the worker without repeating the SSH command. If the worker stays unavailable, check the remote command and restore the worker on that host. Once every dispatched restart is accounted for, DUCK releases run control and reports any skipped targets in the result.
 
 | `DUCK_RESTART_PROFILE` | Default SSH user | Target |
 | --- | --- | --- |

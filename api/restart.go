@@ -95,14 +95,22 @@ func (t restartTarget) preflight(ctx context.Context, remote remoteCommand, prof
 	return "", nil
 }
 
+func (t restartTarget) checkReplacement(ctx context.Context) error {
+	slot, err := t.inspectIdle(ctx)
+	if err != nil {
+		return err
+	}
+	if slot == t.slot {
+		return errors.New("worker still has its previous idle slot")
+	}
+	return nil
+}
+
 func (t restartTarget) waitForReplacement(ctx context.Context) error {
 	for {
-		slot, err := t.inspectIdle(ctx)
-		if err == nil && slot != t.slot {
-			return nil
-		}
+		err := t.checkReplacement(ctx)
 		if err == nil {
-			err = errors.New("worker still has its previous idle slot")
+			return nil
 		}
 		select {
 		case <-ctx.Done():
@@ -121,8 +129,8 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 	profile := os.Getenv("DUCK_RESTART_PROFILE")
 	for _, t := range targets {
 		if t.state != "queued" {
-			// A previous executor disappeared after journaling at least one decision.
-			// Do not send further commands. Observe any uncertain dispatches.
+			// Dispatch has already started or preflight failed. Only reconcile
+			// the journal on later passes, including after an executor exits.
 			return reconcileRestart(ctx, targets, save)
 		}
 	}
@@ -145,7 +153,8 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 	}
 	byHost := make(map[string][]restartTarget)
 	for _, t := range targets {
-		byHost[t.ip] = append(byHost[t.ip], t)
+		host := strings.ToLower(strings.TrimSuffix(t.host, "."))
+		byHost[host] = append(byHost[host], t)
 	}
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 3)
@@ -156,9 +165,13 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
+			var skipReason string
 			for _, t := range group {
 				if err := ctx.Err(); err != nil {
-					if e := save(t, "skipped", err.Error()); e != nil {
+					skipReason = err.Error()
+				}
+				if skipReason != "" {
+					if e := save(t, "skipped", skipReason); e != nil {
 						failures <- e
 						return
 					}
@@ -171,6 +184,9 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 				}
 				t.state = "restarting"
 				state, detail := t.restartAndVerify(ctx, remote, profile)
+				if state == "unconfirmed" {
+					skipReason = "restart of " + t.name + " on this SSH host is unconfirmed"
+				}
 				if err := save(t, state, detail); err != nil {
 					failures <- err
 					cancel()
@@ -192,12 +208,15 @@ func (t restartTarget) restartAndVerify(ctx context.Context, remote remoteComman
 	command, cancel := context.WithTimeout(ctx, 30*time.Second)
 	_, commandErr := remote(command, t.host, cmd)
 	cancel()
+	if errors.Is(commandErr, errNotDispatched) {
+		return "failed", commandErr.Error()
+	}
 	// A lost SSH acknowledgement can follow a successful restart. Observe the
 	// worker in a separate window without issuing a second command.
 	probe, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	if err := t.waitForReplacement(probe); err != nil {
-		return "timed out", errors.Join(commandErr, err).Error()
+		return "unconfirmed", errors.Join(commandErr, err).Error()
 	}
 	if commandErr != nil {
 		return "ready", "verified replacement after SSH error: " + commandErr.Error()
@@ -212,23 +231,35 @@ func reconcileRestart(ctx context.Context, targets []restartTarget, save saveTar
 			if err := save(t, "skipped", "previous executor interrupted before dispatch"); err != nil {
 				return err
 			}
-		case "restarting":
-			call, cancel := context.WithTimeout(ctx, 30*time.Second)
-			err := t.waitForReplacement(call)
-			cancel()
-			state, detail := "ready", "verified after executor interruption"
-			if err != nil {
-				state, detail = "failed", err.Error()
-			}
-			if err := save(t, state, detail); err != nil {
-				return err
+		case "restarting", "unconfirmed":
+			// The driver polls again until this exact worker has a new idle slot.
+			// An observation timeout cannot cancel an already-dispatched command.
+			err := t.checkReplacement(ctx)
+			if err == nil {
+				if err := save(t, "ready", "verified replacement during reconciliation"); err != nil {
+					return err
+				}
+			} else if t.state == "restarting" {
+				if err := save(t, "unconfirmed", err.Error()); err != nil {
+					return err
+				}
 			}
 		}
 	}
 	return nil
 }
 
-func runRestartSSH(ctx context.Context, host, cmd string) (string, error) {
+var errNotDispatched = errors.New("SSH command was not dispatched")
+
+func runRestartSSH(ctx context.Context, host, cmd string) (output string, err error) {
+	// Setup failures are definitive. Once an exec request is attempted, a
+	// transport error can mean its acknowledgement was lost.
+	attempted := false
+	defer func() {
+		if err != nil && !attempted {
+			err = fmt.Errorf("%w: %w", errNotDispatched, err)
+		}
+	}()
 	user := os.Getenv("DUCK_RESTART_USER")
 	if user == "" {
 		user = "dateuser"
@@ -278,6 +309,7 @@ func runRestartSSH(ctx context.Context, host, cmd string) (string, error) {
 		return "", err
 	}
 	defer session.Close()
+	attempted = true
 	out, err := session.Output(cmd)
 	return strings.TrimSpace(string(out)), err
 }
