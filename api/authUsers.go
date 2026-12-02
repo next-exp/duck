@@ -30,7 +30,7 @@ type userReader interface {
 }
 
 func readUsers(ctx context.Context, db userReader, locked bool) ([]*pb.Account, error) {
-	query := "SELECT username,roles,disabled,service_account FROM authUsers ORDER BY username"
+	query := "SELECT username,roles,disabled,service_account,revision FROM authUsers ORDER BY username"
 	if locked {
 		query += " FOR UPDATE"
 	}
@@ -41,13 +41,15 @@ func readUsers(ctx context.Context, db userReader, locked bool) ([]*pb.Account, 
 	defer rows.Close()
 	var users []*pb.Account
 	for rows.Next() {
-		var name string
+		var name, revision string
 		var mask int
 		var disabled, service bool
-		if err := rows.Scan(&name, &mask, &disabled, &service); err != nil {
+		if err := rows.Scan(&name, &mask, &disabled, &service, &revision); err != nil {
 			return nil, err
 		}
-		users = append(users, account(name, mask, disabled, service))
+		user := account(name, mask, disabled, service)
+		user.Revision = revision
+		users = append(users, user)
 	}
 	return users, rows.Err()
 }
@@ -63,7 +65,7 @@ func (a *authServer) SaveUser(ctx context.Context, req *connect.Request[pb.SaveU
 	return connect.NewResponse(user), nil
 }
 func (a *authServer) DeleteUser(ctx context.Context, req *connect.Request[pb.UserKey]) (*connect.Response[emptypb.Empty], error) {
-	_, err := a.mutateUser(ctx, &pb.SaveUserRequest{User: &pb.Account{Username: req.Msg.Username}}, true, false)
+	_, err := a.mutateUser(ctx, &pb.SaveUserRequest{User: &pb.Account{Username: req.Msg.Username, Revision: req.Msg.Revision}}, true, false)
 	return connect.NewResponse(&emptypb.Empty{}), err
 }
 
@@ -116,18 +118,21 @@ func (a *authServer) mutateUser(ctx context.Context, in *pb.SaveUserRequest, rem
 		return nil, authError(connect.CodeAlreadyExists, "Username already exists")
 	case !in.Create && old == nil:
 		return nil, authError(connect.CodeNotFound, "Unknown user")
+	case !in.Create && (u.Revision == "" || u.Revision != old.Revision):
+		return nil, authError(connect.CodeAborted, "This account changed. Reload the account and review its current settings.")
 	case !remove && old != nil && old.ServiceAccount != u.ServiceAccount:
 		return nil, authError(connect.CodeInvalidArgument, "Account type cannot be changed")
 	case !otherAdmin && (remove || u.Disabled || mask&adminRole == 0):
 		return nil, authError(connect.CodeFailedPrecondition, "Keep at least one enabled user administrator")
 	}
+	revision := uuid.NewString()
 	switch {
 	case remove:
 		_, err = tx.ExecContext(ctx, "DELETE FROM authUsers WHERE username=?", u.Username)
 	case in.Create:
-		_, err = tx.ExecContext(ctx, "INSERT INTO authUsers(username,password_hash,roles,disabled,service_account) VALUES(?,?,?,?,?)", u.Username, hash, mask, u.Disabled, u.ServiceAccount)
+		_, err = tx.ExecContext(ctx, "INSERT INTO authUsers(username,password_hash,roles,disabled,service_account,revision) VALUES(?,?,?,?,?,?)", u.Username, hash, mask, u.Disabled, u.ServiceAccount, revision)
 	default:
-		_, err = tx.ExecContext(ctx, "UPDATE authUsers SET roles=?,disabled=?,password_hash=COALESCE(?,password_hash) WHERE username=?", mask, u.Disabled, hash, u.Username)
+		_, err = tx.ExecContext(ctx, "UPDATE authUsers SET roles=?,disabled=?,password_hash=COALESCE(?,password_hash),revision=? WHERE username=?", mask, u.Disabled, hash, revision, u.Username)
 		if err == nil && (u.Disabled || hash != nil) {
 			_, err = tx.ExecContext(ctx, "DELETE FROM authSessions WHERE username=?", u.Username)
 			if err == nil {
@@ -144,7 +149,9 @@ func (a *authServer) mutateUser(ctx context.Context, in *pb.SaveUserRequest, rem
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
-	return account(u.Username, mask, u.Disabled, u.ServiceAccount), nil
+	saved := account(u.Username, mask, u.Disabled, u.ServiceAccount)
+	saved.Revision = revision
+	return saved, nil
 }
 func (a *authServer) bootstrap(ctx context.Context, name, password string) error {
 	_, err := a.mutateUser(ctx, &pb.SaveUserRequest{Create: true, Password: password, User: &pb.Account{Username: name, Roles: []string{"user_admin", "configuration", "run_control"}}}, false, true)
@@ -194,10 +201,14 @@ func (a *authServer) RevokeServiceToken(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&emptypb.Empty{}), err
 }
 func (a *authServer) checkInstallation(ctx context.Context) error {
-	for _, table := range []string{"authUsers", "authSessions", "authServiceTokens"} {
-		rows, err := a.db.QueryContext(ctx, "SELECT 1 FROM "+table+" LIMIT 0")
+	for _, query := range []string{
+		"SELECT revision FROM authUsers LIMIT 0",
+		"SELECT 1 FROM authSessions LIMIT 0",
+		"SELECT 1 FROM authServiceTokens LIMIT 0",
+	} {
+		rows, err := a.db.QueryContext(ctx, query)
 		if err != nil {
-			return errors.New("authentication tables unavailable: apply the token_auth migration")
+			return errors.New("authentication schema unavailable: apply the token_auth and auth_user_revisions migrations")
 		}
 		rows.Close()
 	}

@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
-import { authMode, can, checkIdentity, currentUser, initializeAuth, logout } from '@/api/session'
+import { onMounted, onUnmounted } from 'vue'
+import { authMode, can, checkIdentity, currentUser, initializeAuth, logout, logoutUnconfirmed } from '@/api/session'
 import LoginView from '@/views/LoginView.vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
 const route = useRoute()
-const error = ref('')
-async function signOut() {
-  try { await logout() } catch { error.value = 'Sign-out failed. Check the connection and try again.' }
-}
 function onFocus() { void checkIdentity().catch(() => {}) }
 onMounted(() => { void initializeAuth(); window.addEventListener('focus', onFocus) })
 onUnmounted(() => window.removeEventListener('focus', onFocus))
@@ -34,17 +30,18 @@ const enableTestDevices = import.meta.env.VITE_ENABLE_TEST_DEVICES === 'true'
               <RouterLink to="/test-devices">Test Devices</RouterLink>
             </li>
             <li v-if="can('user_admin')"><RouterLink to="/users">Users</RouterLink></li>
-            <li v-if="currentUser"><button @click="signOut">Sign out ({{ currentUser.username }})</button></li>
+            <li v-if="currentUser"><button @click="logout">Sign out ({{ currentUser.username }})</button></li>
           </ul>
         </div>
       </div>
     </div>
   </header>
-  <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
+  <p v-if="logoutUnconfirmed" role="alert" class="alert alert-warning">Signed out in this tab. Server revocation could not be confirmed.</p>
   <main v-if="!authMode.ready" class="p-4">
     <p v-if="authMode.error" role="alert">Cannot check DUCK authentication. {{ authMode.error }} <button class="btn" @click="initializeAuth">Retry</button></p>
     <p v-else role="status">Connecting to DUCK…</p>
   </main>
+  <p v-else-if="authMode.signingOut" role="status">Signed out in this tab. Contacting the server…</p>
   <LoginView v-else-if="authMode.enabled && !currentUser" />
   <main v-else-if="!can(String(route.meta.role || 'read'))" class="p-4">
     <p>This page requires another role. <RouterLink class="link" to="/">Go to data taking</RouterLink></p>

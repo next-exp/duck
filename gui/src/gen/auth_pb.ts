@@ -204,6 +204,13 @@ export class Account extends Message<Account> {
    */
   serviceAccount = false;
 
+  /**
+   * ListUsers and SaveUser supply the revision required for subsequent edits.
+   *
+   * @generated from field: string revision = 5;
+   */
+  revision = "";
+
   constructor(data?: PartialMessage<Account>) {
     super();
     proto3.util.initPartial(data, this);
@@ -216,6 +223,7 @@ export class Account extends Message<Account> {
     { no: 2, name: "roles", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
     { no: 3, name: "disabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 4, name: "service_account", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Account {
@@ -281,6 +289,11 @@ export class UserKey extends Message<UserKey> {
    */
   username = "";
 
+  /**
+   * @generated from field: string revision = 2;
+   */
+  revision = "";
+
   constructor(data?: PartialMessage<UserKey>) {
     super();
     proto3.util.initPartial(data, this);
@@ -290,6 +303,7 @@ export class UserKey extends Message<UserKey> {
   static readonly typeName = "apiService.UserKey";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "username", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UserKey {

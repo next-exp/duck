@@ -33,9 +33,11 @@ message Account {
   repeated string roles = 2;
   bool disabled = 3;
   bool service_account = 4;
+  // ListUsers and SaveUser supply the revision required for subsequent edits.
+  string revision = 5;
 }
 message Users { repeated Account users = 1; }
-message UserKey { string username = 1; }
+message UserKey { string username = 1; string revision = 2; }
 message SaveUserRequest { Account user = 1; string password = 2; bool create = 3; }
 message CreateTokenRequest { string username = 1; string label = 2; uint32 valid_days = 3; }
 message IssuedToken { string token = 1; }

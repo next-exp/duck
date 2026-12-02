@@ -94,8 +94,10 @@ func TestAuthMySQL(t *testing.T) {
 	save := func(u *pb.Account, create bool, password string) {
 		r := connect.NewRequest(&pb.SaveUserRequest{User: u, Password: password, Create: create})
 		r.Header().Set("Authorization", "Bearer "+admin.AccessToken)
-		_, err := authClient.SaveUser(ctx, r)
+		saved, err := authClient.SaveUser(ctx, r)
 		require.NoError(t, err)
+		require.NotEmpty(t, saved.Msg.Revision)
+		u.Revision = saved.Msg.Revision
 	}
 	reader := &pb.Account{Username: "test-reader"}
 	save(reader, true, "test-reader-password")
@@ -127,6 +129,36 @@ func TestAuthMySQL(t *testing.T) {
 	require.Equal(t, connect.CodeUnimplemented, configure(session.AccessToken))
 	require.Equal(t, connect.CodePermissionDenied, start(session.AccessToken))
 	require.Equal(t, connect.CodeUnauthenticated, start(""))
+	// Two open forms observe the same version. A later password reset or delete
+	// from the stale form must not undo the committed role removal.
+	listUsers := connect.NewRequest(&emptypb.Empty{})
+	listUsers.Header().Set("Authorization", "Bearer "+admin.AccessToken)
+	users, err := authClient.ListUsers(ctx, listUsers)
+	require.NoError(t, err)
+	var adminRevision string
+	for _, user := range users.Msg.Users {
+		if user.Username == admin.User.Username {
+			adminRevision = user.Revision
+		}
+		if user.Username == reader.Username {
+			require.Equal(t, reader.Revision, user.Revision)
+		}
+	}
+	stale := &pb.Account{Username: reader.Username, Roles: reader.Roles, Revision: reader.Revision}
+	reader.Roles = nil
+	save(reader, false, "")
+	for _, version := range []string{stale.Revision, ""} {
+		stale.Revision = version
+		edit := connect.NewRequest(&pb.SaveUserRequest{User: stale, Password: "stale-reader-password"})
+		edit.Header().Set("Authorization", "Bearer "+admin.AccessToken)
+		_, err = authClient.SaveUser(ctx, edit)
+		require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+		remove := connect.NewRequest(&pb.UserKey{Username: reader.Username, Revision: version})
+		remove.Header().Set("Authorization", "Bearer "+admin.AccessToken)
+		_, err = authClient.DeleteUser(ctx, remove)
+		require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	}
+	require.Equal(t, connect.CodePermissionDenied, configure(session.AccessToken))
 	// Access expiry and one-time refresh rotation are independent.
 	_, err = db.Exec("UPDATE authSessions SET access_until=0 WHERE username=?", reader.Username)
 	require.NoError(t, err)
@@ -176,7 +208,7 @@ func TestAuthMySQL(t *testing.T) {
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(identity(userSession.AccessToken)))
 	_, err = authClient.Refresh(ctx, connect.NewRequest(&pb.RefreshRequest{RefreshToken: userSession.RefreshToken}))
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
-	remove := connect.NewRequest(&pb.UserKey{Username: "test-admin"})
+	remove := connect.NewRequest(&pb.UserKey{Username: "test-admin", Revision: adminRevision})
 	remove.Header().Set("Authorization", "Bearer "+admin.AccessToken)
 	_, err = authClient.DeleteUser(ctx, remove)
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))

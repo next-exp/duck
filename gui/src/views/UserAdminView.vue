@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import { ConnectError } from '@connectrpc/connect'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { authClient, checkIdentity } from '@/api/session'
 import type { Account, ServiceToken } from '@/gen/auth_pb'
 
 const users = shallowRef<Account[]>([]), tokens = shallowRef<ServiceToken[]>([])
 const username = ref(''), selected = ref(''), password = ref('')
+const revision = ref('')
 const roles = ref<string[]>([]), service = ref(false), disabled = ref(false)
 const target = ref(''), label = ref(''), days = ref(365), issued = ref('')
 const error = ref(''), busy = ref(false), notice = ref('')
@@ -14,6 +15,7 @@ const choices = [{id:'run_control', label:'Start and stop runs'}, {id:'configura
 function edit(name: string) {
   const u = users.value.find(entry => entry.username === name)
   selected.value = u?.username ?? ''
+  revision.value = u?.revision ?? ''
   username.value = selected.value
   password.value = ''
   roles.value = [...(u?.roles ?? [])]
@@ -31,21 +33,34 @@ async function perform(action: () => Promise<void>, message = '') {
   busy.value = true
   error.value = ''; notice.value = ''; issued.value = ''
   try { await action(); await load(); notice.value = message }
-  catch (e) { error.value = ConnectError.from(e).rawMessage }
+  catch (e) {
+    const failure = ConnectError.from(e)
+    error.value = failure.rawMessage
+    if (failure.code === Code.Aborted) {
+      try {
+        await load()
+        edit(selected.value)
+        error.value = 'This account changed. Review the refreshed settings before saving again.'
+      } catch (reloadError) {
+        error.value = failure.rawMessage + ' ' + ConnectError.from(reloadError).rawMessage
+      }
+    }
+  }
   finally { busy.value = false }
 }
 function save() {
   void perform(async () => {
     const user = await authClient.saveUser({create: !selected.value, password: password.value,
-      user:{username:username.value,roles:roles.value.filter(r => !(service.value && r === 'user_admin')),disabled:disabled.value,serviceAccount:service.value}})
+      user:{username:username.value,revision:revision.value,roles:roles.value.filter(r => !(service.value && r === 'user_admin')),disabled:disabled.value,serviceAccount:service.value}})
     password.value = ''
     selected.value = user.username
+    revision.value = user.revision
     await checkIdentity()
   }, 'User saved.')
 }
 function remove() {
   if (window.confirm('Delete ' + selected.value + ' and revoke all their credentials?')) {
-    void perform(async () => { await authClient.deleteUser({username:selected.value}); edit(''); await checkIdentity() }, 'User deleted.')
+    void perform(async () => { await authClient.deleteUser({username:selected.value,revision:revision.value}); edit(''); await checkIdentity() }, 'User deleted.')
   }
 }
 function issue() {

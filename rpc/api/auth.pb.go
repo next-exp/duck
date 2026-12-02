@@ -237,8 +237,10 @@ type Account struct {
 	Roles          []string               `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
 	Disabled       bool                   `protobuf:"varint,3,opt,name=disabled,proto3" json:"disabled,omitempty"`
 	ServiceAccount bool                   `protobuf:"varint,4,opt,name=service_account,json=serviceAccount,proto3" json:"service_account,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// ListUsers and SaveUser supply the revision required for subsequent edits.
+	Revision      string `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Account) Reset() {
@@ -299,6 +301,13 @@ func (x *Account) GetServiceAccount() bool {
 	return false
 }
 
+func (x *Account) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
 type Users struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Users         []*Account             `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
@@ -346,6 +355,7 @@ func (x *Users) GetUsers() []*Account {
 type UserKey struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	Revision      string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,6 +393,13 @@ func (*UserKey) Descriptor() ([]byte, []int) {
 func (x *UserKey) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *UserKey) GetRevision() string {
+	if x != nil {
+		return x.Revision
 	}
 	return ""
 }
@@ -727,16 +744,18 @@ const file_auth_proto_rawDesc = "" +
 	"\rrefresh_token\x18\x02 \x01(\tR\frefreshToken\x12\x1d\n" +
 	"\n" +
 	"expires_in\x18\x03 \x01(\x05R\texpiresIn\x12'\n" +
-	"\x04user\x18\x04 \x01(\v2\x13.apiService.AccountR\x04user\"\x80\x01\n" +
+	"\x04user\x18\x04 \x01(\v2\x13.apiService.AccountR\x04user\"\x9c\x01\n" +
 	"\aAccount\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x14\n" +
 	"\x05roles\x18\x02 \x03(\tR\x05roles\x12\x1a\n" +
 	"\bdisabled\x18\x03 \x01(\bR\bdisabled\x12'\n" +
-	"\x0fservice_account\x18\x04 \x01(\bR\x0eserviceAccount\"2\n" +
+	"\x0fservice_account\x18\x04 \x01(\bR\x0eserviceAccount\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\tR\brevision\"2\n" +
 	"\x05Users\x12)\n" +
-	"\x05users\x18\x01 \x03(\v2\x13.apiService.AccountR\x05users\"%\n" +
+	"\x05users\x18\x01 \x03(\v2\x13.apiService.AccountR\x05users\"A\n" +
 	"\aUserKey\x12\x1a\n" +
-	"\busername\x18\x01 \x01(\tR\busername\"n\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"n\n" +
 	"\x0fSaveUserRequest\x12'\n" +
 	"\x04user\x18\x01 \x01(\v2\x13.apiService.AccountR\x04user\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x16\n" +

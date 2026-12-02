@@ -4,7 +4,7 @@ The API configuration setting `auth_enabled` defaults to `false`. In that mode t
 
 ## Enable authentication
 
-1. Apply `database/migrations/20261201_token_auth.sql` to the DUCK database. Fresh installations using `database/schema.sql` already contain these tables.
+1. For an existing DUCK database, apply `database/migrations/20261201_token_auth.sql` followed by `database/migrations/20261202_auth_user_revisions.sql`. If upgrading an earlier authentication-enabled build, stop the old API controllers before running the revision migration and start the updated controllers together. Fresh installations using `database/schema.sql` include both migrations.
 2. On the API host, create the first administrator using the installed API executable and its usual YAML configuration. The command reads the password from standard input and exits. Supply a protected password file or pipe from a password manager.
 
    ```sh
@@ -23,11 +23,11 @@ The API configuration setting `auth_enabled` defaults to `false`. In that mode t
 | `configuration` | Manage GDCs, LDCs, equipment, decoder and TOPI settings, including reads involving credentials. |
 | `user_admin` | Create, edit, disable and delete accounts, reset passwords, issue and revoke service credentials. |
 
-Assign the three additional roles independently. The bootstrap administrator initially has all four. An enabled interactive user administrator must always remain. Passwords are hashed with bcrypt. Password resets and account disabling revoke existing credentials. Changes to an account’s roles take effect on the next API call.
+Assign the three additional roles independently. The bootstrap administrator initially has all four. An enabled interactive user administrator must always remain. Passwords are hashed with bcrypt. Password resets and account disabling revoke existing credentials. Changes to an account’s roles take effect on the next API call. To edit or delete an account, send the revision returned by `ListUsers` or the last successful `SaveUser`. A stale revision yields `aborted`. The Users page reloads the committed permissions for review.
 
 ## Browser sessions
 
-The GUI calls `/daq/apiService.Auth/GetAuthStatus` before mounting protected views. Login returns a 15-minute bearer access token and a single-use refresh token. The frontend keeps the access token in memory and the refresh token in tab-scoped session storage. Reloading the tab exchanges the refresh token for a new pair and loads current permissions. Concurrent requests in one tab share a refresh. Sessions have an absolute seven-day lifetime. Logout revokes the pair.
+The GUI calls `/daq/apiService.Auth/GetAuthStatus` before mounting protected views. Login returns a 15-minute bearer access token and a single-use refresh token. The frontend keeps the access token in memory and the refresh token in tab-scoped session storage. A Web Lock gives each signed-in tab exclusive use of its session. Reloading that tab exchanges its refresh token for a new pair and loads current permissions. A duplicated tab prompts for its own sign-in. In browsers without Web Locks, the tab keeps its credentials in memory and prompts again on reload. Concurrent requests in one tab share a refresh. Sessions have an absolute seven-day lifetime. Sign-out clears credentials from the tab immediately and asks the API to revoke the pair. A notice appears if server revocation could not be confirmed.
 
 API clients can POST Connect JSON to `/daq/apiService.Auth/Login` with `username` and `password`, send `Authorization: Bearer <accessToken>` on protected calls, then POST `{"refreshToken":"<refreshToken>"}` to `Refresh` or `Logout`. Store both replacement tokens after each refresh. An unauthenticated response indicates a missing, expired or revoked credential. A permission-denied response indicates a role restriction.
 
