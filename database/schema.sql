@@ -178,3 +178,14 @@ CREATE TABLE IF NOT EXISTS serviceRestartTargets (
   PRIMARY KEY (operation_id, target_index),
   FOREIGN KEY (operation_id) REFERENCES runOperations(request_id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS serviceRestartEvents (
+  operation_id CHAR(36) NOT NULL,
+  target_index INT NOT NULL,
+  state VARCHAR(16) NOT NULL,
+  at_utc VARCHAR(32) NOT NULL,
+  detail TEXT NOT NULL,
+  previous_container_start VARCHAR(40) NOT NULL DEFAULT '',
+  PRIMARY KEY (operation_id, target_index, state),
+  FOREIGN KEY (operation_id, target_index) REFERENCES serviceRestartTargets(operation_id, target_index) ON DELETE CASCADE
+) ENGINE=InnoDB;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import duckApiClient, { runLifecycle } from '@/api/client'
 import { storeToRefs } from 'pinia'
 import { useMessagesStore } from '@/stores/messages'
@@ -38,16 +38,47 @@ function requestId() {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
 }
 
-async function act(action: 'start' | 'stop' | 'abort' | 'restart') {
+const restartDialog = ref<HTMLDialogElement>()
+const restartSelection = ref<{revision?: string, instance?: string, run?: number}>()
+const canRestart = computed(() => snapshot.value?.actions.includes('restart') ?? Boolean(connectionError.value))
+const selectionIsCurrent = computed(() => canRestart.value &&
+  restartSelection.value?.revision === snapshot.value?.revision &&
+  restartSelection.value?.instance === snapshot.value?.current?.runInstanceId)
+
+function openRestartDialog() {
+  if (!enabledControlButtons.value || busy.value || !canRestart.value) return
+  const view = snapshot.value
+  restartSelection.value = { revision: view?.revision, instance: view?.current?.runInstanceId, run: view?.current?.runNumber }
+  restartDialog.value?.showModal()
+}
+
+async function confirmRestart() {
+  if (!restartSelection.value || !enabledControlButtons.value || busy.value || !selectionIsCurrent.value) return
+  const {revision, instance} = restartSelection.value
+  restartSelection.value = undefined
+  restartDialog.value?.close()
+  busy.value = true
+  errorMsg.value = ''
+  try {
+    const result = await duckApiClient.restartServices({
+      requestId: requestId(), expectedIdleRevision: revision, expectedRunInstanceId: instance, recoverUnresponsive: true,
+    })
+    if (!result.success) throw new Error(result.message)
+  } catch (error) {
+    errorMsg.value = String(error)
+  } finally {
+    await refresh()
+    busy.value = false
+  }
+}
+
+async function act(action: 'start' | 'stop' | 'abort') {
   if (busy.value) return
   const view = snapshot.value
   busy.value = true
   errorMsg.value = ''
   try {
-    if (action === 'restart' && view) {
-      const result = await duckApiClient.restartServices({ requestId: requestId(), expectedIdleRevision: view.revision })
-      if (!result.success) throw new Error(result.message)
-    } else if (view?.actions.includes(action)) {
+    if (view?.actions.includes(action)) {
       if (action === 'start') {
         await runLifecycle.prepareRun({ requestId: requestId(), expectedIdleRevision: view.revision })
       } else if (view.current) {
@@ -105,7 +136,28 @@ onUnmounted(() => {
       <button data-testid="start-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('start')" @click="act('start')" class="btn btn-success">Start run</button>
       <button data-testid="stop-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('stop')" @click="act('stop')" class="btn btn-error">Stop run</button>
       <button v-if="snapshot?.actions.includes('abort')" data-testid="abort-run-button" :disabled="!enabledControlButtons || busy" @click="act('abort')" class="btn">Abort preparation</button>
-      <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy || !snapshot || !['idle', 'unavailable'].includes(snapshot.phase)" @click="act('restart')" class="btn bg-amber-500 border-amber-600">Restart services</button>
+      <span class="flex flex-col" :title="!enabledControlButtons ? 'Enable control to restart services' : snapshot?.phase === 'restarting' ? 'A service restart is already in progress' : !canRestart ? 'Restart is available when idle or when run cleanup fails or stalls' : undefined">
+        <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy || !canRestart" @click="openRestartDialog" class="btn bg-amber-500 border-amber-600">Restart services</button>
+      </span>
     </div>
+    <dialog ref="restartDialog" class="modal" aria-labelledby="restart-title" aria-describedby="restart-description" @close="restartSelection = undefined">
+      <div class="modal-box">
+        <h3 id="restart-title" class="text-xl font-bold">Restart acquisition services?</h3>
+        <p id="restart-description" class="py-3">
+          {{ restartSelection?.instance ? `Restart the GDCs and LDCs for run ${restartSelection.run} during cleanup? Some final statistics may be unavailable.` : 'Restart the enabled GDCs and LDCs? Run start is unavailable until the restart is resolved.' }}
+        </p>
+        <p v-if="restartSelection && !selectionIsCurrent" role="status">Run control changed. Close this dialog and check the current status.</p>
+        <div class="modal-action">
+          <button type="button" class="btn" autofocus @click="restartDialog?.close()">Cancel</button>
+          <button type="button" class="btn bg-amber-500" :disabled="!enabledControlButtons || busy || !selectionIsCurrent" @click="confirmRestart">Confirm restart</button>
+        </div>
+      </div>
+    </dialog>
   </section>
 </template>
+
+<style scoped>
+dialog:not([open]) {
+  display: none;
+}
+</style>

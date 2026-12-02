@@ -22,9 +22,9 @@ type runRecord struct {
 	Workers []workerTarget
 }
 type workerTarget struct {
-	Address, Slot string
-	ID            int
-	Released      bool
+	Address, Slot, RestartHost string
+	ID                         int
+	Released                   bool
 }
 
 func timestamp() string { return time.Now().UTC().Format(time.RFC3339Nano) }
@@ -121,9 +121,9 @@ func describeRun(c duck.Configuration, request string) (*runRecord, error) {
 	now := timestamp()
 	r := &runRecord{Run: &pb.Acquisition{RunInstanceId: uuid.NewString(), RunNumber: int32(c.RunNumber), Phase: "preparing", ConfigurationRevision: duck.ConfigurationRevision(c), CreatedAt: now, UpdatedAt: now, OperationId: request}}
 	r.stage("", "preparing", "")
-	add := func(id int, role, name, ip string, port int, req []string) {
+	add := func(id int, role, name, host, ip string, port int, req []string) {
 		address := "http://" + net.JoinHostPort(ip, strconv.Itoa(port))
-		r.Workers = append(r.Workers, workerTarget{Address: address, ID: id})
+		r.Workers = append(r.Workers, workerTarget{Address: address, ID: id, RestartHost: host})
 		r.Run.Services = append(r.Run.Services, &pb.ServiceObservation{Name: name, Role: role, State: "pending", Requirements: req, ServiceId: int32(id), Endpoint: address})
 	}
 	gdcs := duck.EnabledGDCs(c.GDCs)
@@ -149,7 +149,7 @@ func describeRun(c duck.Configuration, request string) (*runRecord, error) {
 		} else {
 			req = append(req, "decoded output disabled")
 		}
-		add(g.ID, "gdc", g.Name, g.IP, g.GRPCPort, req)
+		add(g.ID, "gdc", g.Name, g.Host, g.IP, g.GRPCPort, req)
 	}
 	for _, l := range ldcs {
 		req := []string{duck.LDCConnections}
@@ -158,7 +158,7 @@ func describeRun(c duck.Configuration, request string) (*runRecord, error) {
 				req = append(req, duck.EquipmentSocket(eq.ID))
 			}
 		}
-		add(l.ID, "ldc", l.Name, l.IP, l.GRPCPort, req)
+		add(l.ID, "ldc", l.Name, l.Host, l.IP, l.GRPCPort, req)
 	}
 	return r, nil
 }
@@ -328,7 +328,7 @@ func (s *DuckAPIServer) snapshot(ctx context.Context) (*pb.ControlSnapshot, erro
 	if e != nil {
 		return nil, e
 	}
-	snap := &pb.ControlSnapshot{Revision: h.revision, Phase: "idle", Actions: []string{"start"}}
+	snap := &pb.ControlSnapshot{Revision: h.revision, Phase: "idle", Actions: []string{"start", "restart"}}
 	if h.latest != "" {
 		snap.LatestOperation, _, e = readOperation(ctx, tx, h.latest)
 		if e != nil {
@@ -349,14 +349,19 @@ func (s *DuckAPIServer) snapshot(ctx context.Context) (*pb.ControlSnapshot, erro
 			return nil, e
 		}
 		snap.Current = r.Run
+		if snap.Phase == "restarting" {
+			return snap, tx.Commit()
+		}
 		snap.Phase = r.Run.Phase
 		snap.Actions = nil
-		switch snap.Phase {
-		case "preparing":
+		switch {
+		case canRecoverRun(r.Run):
+			snap.Actions = []string{"restart"}
+		case snap.Phase == "preparing":
 			snap.Actions = []string{"abort"}
-		case "acquiring":
+		case snap.Phase == "acquiring":
 			snap.Actions = []string{"stop"}
-		case "ready":
+		case snap.Phase == "ready":
 			snap.Actions = []string{"stop"}
 			snap.ReadyForAcquisition = true
 		}
@@ -376,7 +381,7 @@ func (s *DuckAPIServer) GetRunControlState(ctx context.Context, _ *connect.Reque
 		}
 		if err != nil {
 			snap.Phase = "unavailable"
-			snap.Actions = nil
+			snap.Actions = []string{"restart"}
 			snap.Detail = err.Error()
 		}
 	}

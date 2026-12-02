@@ -25,27 +25,32 @@ type restartTarget struct {
 	name, host, role, ip string
 	port                 int32
 	state, slot, detail  string
+	owner, previousBoot  string
+	recoverUnresponsive  bool
+	profile              string
+	remote               remoteCommand
 }
 type remoteCommand func(context.Context, string, string) (string, error)
 type saveTarget func(restartTarget, string, string) error
 
-func (t restartTarget) inspectIdle(ctx context.Context) (string, error) {
+func (t restartTarget) inspect(ctx context.Context) (*worker.WorkerObservation, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	addr := net.JoinHostPort(t.ip, strconv.Itoa(int(t.port)))
 	client := controlconnect.NewLifecycleWorkerV2Client(http.DefaultClient, "http://"+addr)
 	r, err := client.Inspect(ctx, connect.NewRequest(&worker.InspectRequest{}))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	o := r.Msg
 	if o.Name != t.name || o.Role != t.role || !validID(o.Slot) {
-		return "", errors.New("unexpected worker identity or slot")
+		return nil, errors.New("unexpected worker identity or slot")
 	}
-	if o.State != "INITIALIZED" || o.RunInstanceId != "" {
-		return "", fmt.Errorf("worker is %s with run instance %q", o.State, o.RunInstanceId)
-	}
-	return o.Slot, nil
+	return o, nil
+}
+
+func idleWorker(o *worker.WorkerObservation) bool {
+	return o.State == "INITIALIZED" && o.RunInstanceId == ""
 }
 
 const composeProject = "docker compose --project-directory /home/duck/duck-daq -p duck-daq"
@@ -68,40 +73,88 @@ func restartCommands(profile, role string) (restart, inspect string, err error) 
 	}
 }
 
-func (t restartTarget) preflight(ctx context.Context, remote remoteCommand, profile string) (string, error) {
+// A running container whose RPC endpoint is down needs an independent process
+// identity. A lost SSH reply followed by the old endpoint recovering is ambiguous.
+func (t restartTarget) containerStart(ctx context.Context) (string, error) {
+	if _, _, err := restartCommands(t.profile, t.role); err != nil {
+		return "", err
+	}
+	var container string
+	switch t.profile {
+	case "", "next100":
+		container = `"$(` + composeProject + " ps --all --quiet " + t.role + `)"`
+	case "duck-prod":
+		container = "duck-prod-" + t.role + "-1"
+	default:
+		return "", errors.New("this restart profile cannot verify a container start time")
+	}
+	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	value, err := t.remote(probe, t.host, "docker container inspect --format '{{.State.StartedAt}}' "+container)
+	if err != nil {
+		return "", err
+	}
+	start, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil || start.IsZero() {
+		return "", fmt.Errorf("invalid container start time %q", value)
+	}
+	return start.UTC().Format(time.RFC3339Nano), nil
+}
+
+func (t *restartTarget) preflight(ctx context.Context, remote remoteCommand, profile string) (string, error) {
 	_, cmd, err := restartCommands(profile, t.role)
 	if err != nil {
 		return "", err
 	}
-	slot, err := t.inspectIdle(ctx)
+	o, err := t.inspect(ctx)
 	if err == nil {
-		return slot, nil
+		if idleWorker(o) || (t.owner != "" && o.RunInstanceId == t.owner) {
+			return o.Slot, nil
+		}
+		return "", fmt.Errorf("worker is %s with run instance %q", o.State, o.RunInstanceId)
 	}
-	// A refused or timed-out RPC alone cannot distinguish a stopped service
-	// from a running acquisition behind a broken network path.
 	code := connect.CodeOf(err)
 	if cmd == "" || (code != connect.CodeUnavailable && code != connect.CodeDeadlineExceeded) {
 		return "", err
 	}
 	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	state, inspectErr := remote(probe, t.host, cmd)
-	if inspectErr != nil {
-		return "", fmt.Errorf("cannot verify stopped container: %w", inspectErr)
+	state, err := remote(probe, t.host, cmd)
+	if err != nil {
+		return "", fmt.Errorf("cannot verify stopped container: %w", err)
 	}
-	if state != "exited" && state != "created" {
-		return "", fmt.Errorf("worker unreachable and container state %q does not confirm it has stopped", state)
+	switch state {
+	case "exited", "created":
+		return "", nil
+	case "running":
+		if t.recoverUnresponsive {
+			t.remote, t.profile = remote, profile
+			t.previousBoot, err = t.containerStart(ctx)
+			return "", err
+		}
 	}
-	return "", nil
+	return "", fmt.Errorf("worker unreachable and container state %q does not confirm it has stopped", state)
 }
 
 func (t restartTarget) checkReplacement(ctx context.Context) error {
-	slot, err := t.inspectIdle(ctx)
+	o, err := t.inspect(ctx)
 	if err != nil {
 		return err
 	}
-	if slot == t.slot {
+	if !idleWorker(o) {
+		return fmt.Errorf("worker is %s with run instance %q", o.State, o.RunInstanceId)
+	}
+	if o.Slot == t.slot {
 		return errors.New("worker still has its previous idle slot")
+	}
+	if t.previousBoot != "" {
+		boot, err := t.containerStart(ctx)
+		if err != nil {
+			return err
+		}
+		if boot == t.previousBoot {
+			return errors.New("container still has its previous start time")
+		}
 	}
 	return nil
 }
@@ -127,6 +180,9 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	profile := os.Getenv("DUCK_RESTART_PROFILE")
+	for i := range targets {
+		targets[i].remote, targets[i].profile = remote, profile
+	}
 	for _, t := range targets {
 		if t.state != "queued" {
 			// Dispatch has already started or preflight failed. Only reconcile
@@ -135,7 +191,7 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 		}
 	}
 	for i, t := range targets {
-		slot, err := t.preflight(ctx, remote, profile)
+		slot, err := targets[i].preflight(ctx, remote, profile)
 		if err != nil {
 			if e := save(t, "failed", "preflight: "+err.Error()); e != nil {
 				return e

@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -24,8 +26,8 @@ import (
 
 type restartWorkerFixture struct {
 	controlconnect.UnimplementedLifecycleWorkerV2Handler
-	mu                      sync.Mutex
-	name, role, slot, state string
+	mu                             sync.Mutex
+	name, role, slot, state, owner string
 }
 
 func (w *restartWorkerFixture) Inspect(context.Context, *connect.Request[worker.InspectRequest]) (*connect.Response[worker.WorkerObservation], error) {
@@ -34,12 +36,21 @@ func (w *restartWorkerFixture) Inspect(context.Context, *connect.Request[worker.
 	if w.state == "offline" {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("offline"))
 	}
-	return connect.NewResponse(&worker.WorkerObservation{Name: w.name, Role: w.role, State: w.state, Slot: w.slot}), nil
+	return connect.NewResponse(&worker.WorkerObservation{Name: w.name, Role: w.role, State: w.state, Slot: w.slot, RunInstanceId: w.owner}), nil
 }
+func (w *restartWorkerFixture) Release(_ context.Context, req *connect.Request[worker.WorkerCommand]) (*connect.Response[worker.WorkerObservation], error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if req.Msg.Slot != w.slot {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("old slot"))
+	}
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("cleanup stalled"))
+}
+
 func (w *restartWorkerFixture) reboot() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.slot, w.state = uuid.NewString(), "INITIALIZED"
+	w.slot, w.state, w.owner = uuid.NewString(), "INITIALIZED", ""
 }
 func (w *restartWorkerFixture) setState(state string) {
 	w.mu.Lock()
@@ -383,4 +394,134 @@ func TestDurableServiceRestart(t *testing.T) {
 	require.Equal(t, "ready", after.LatestOperation.RestartTargets[0].State)
 	require.Equal(t, "skipped", after.LatestOperation.RestartTargets[1].State)
 	require.Equal(t, "failed", after.LatestOperation.Outcome)
+}
+
+func TestUnresponsiveContainerMustActuallyRestart(t *testing.T) {
+	target, w := restartFixture(t)
+	target.recoverUnresponsive = true
+	w.setState("offline")
+	boot := "2026-01-01T10:00:00Z"
+	remote := func(_ context.Context, _ string, cmd string) (string, error) {
+		switch cmd {
+		case composeProject + " ps --all --format '{{.State}}' gdc":
+			return "running", nil
+		case `docker container inspect --format '{{.State.StartedAt}}' "$(docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --quiet gdc)"`:
+			return boot, nil
+		default:
+			return "", fmt.Errorf("unexpected command %s", cmd)
+		}
+	}
+	ctx := context.Background()
+	_, err := target.preflight(ctx, remote, "next100")
+	require.NoError(t, err)
+	require.Equal(t, boot, target.previousBoot)
+	w.setState("INITIALIZED")
+	require.ErrorContains(t, target.checkReplacement(ctx), "previous start time")
+	boot = "2026-01-01T10:01:00Z"
+	require.NoError(t, target.checkReplacement(ctx))
+	w.setState("RUNNING")
+	w.owner = uuid.NewString()
+	target.owner = uuid.NewString()
+	_, err = target.preflight(ctx, remote, "next100")
+	require.ErrorContains(t, err, "with run instance")
+}
+
+func TestRestartDuringRunCleanup(t *testing.T) {
+	dsn := os.Getenv("DUCK_RESTART_TEST_DSN")
+	if dsn == "" {
+		t.Skip("requires disposable MySQL restart fixture")
+	}
+	db, err := sql.Open("mysql", dsn)
+	require.NoError(t, err)
+	defer db.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	s := NewDuckAPIServer(db, "", "", true)
+	var runs int
+	require.NoError(t, db.QueryRow("SELECT (SELECT COUNT(*) FROM runs)+(SELECT COUNT(*) FROM runOperations)+(SELECT COUNT(*) FROM gdcs)+(SELECT COUNT(*) FROM ldcs)").Scan(&runs))
+	require.Zero(t, runs, "requires an empty restart fixture")
+	initial, err := s.snapshot(ctx)
+	require.NoError(t, err)
+	instance, primary := uuid.NewString(), uuid.NewString()
+	target, w := restartFixture(t)
+	w.setState("RUNNING")
+	w.owner = instance
+	result, err := db.Exec("INSERT INTO gdcs(name,hostname,ip,grpc_port,enabled) VALUES(?,?,?,?,1)", target.name, target.host, target.ip, target.port)
+	require.NoError(t, err)
+	gdc, err := result.LastInsertId()
+	require.NoError(t, err)
+	result, err = db.Exec("INSERT INTO runs (start) VALUES(CURRENT_TIMESTAMP)")
+	require.NoError(t, err)
+	n, err := result.LastInsertId()
+	require.NoError(t, err)
+	var restartID string
+	defer func() {
+		_, err := db.Exec("UPDATE runControl SET active_instance='',latest_request='',revision=? WHERE id=1", initial.Revision)
+		require.NoError(t, err)
+		for _, q := range []string{"DELETE FROM serviceRestartTargets WHERE operation_id=?", "DELETE FROM runOperations WHERE request_id=?"} {
+			_, err = db.Exec(q, restartID)
+			require.NoError(t, err)
+		}
+		_, err = db.Exec("DELETE FROM runOperations WHERE request_id=?", primary)
+		require.NoError(t, err)
+		_, err = db.Exec("DELETE FROM runInstances WHERE instance=?", instance)
+		require.NoError(t, err)
+		_, err = db.Exec("DELETE FROM gdcs WHERE id=?", gdc)
+		require.NoError(t, err)
+		_, err = db.Exec("DELETE FROM runs WHERE id IN (?,?)", n, n+1)
+		require.NoError(t, err)
+	}()
+	addr := fmt.Sprintf("http://%s:%d", target.ip, target.port)
+	service := &pb.ServiceObservation{Name: target.name, Role: "gdc", ServiceId: int32(gdc), Endpoint: addr, State: "RUNNING"}
+	record := runRecord{Run: &pb.Acquisition{RunInstanceId: instance, RunNumber: int32(n), OperationId: primary, Phase: "acquiring", Services: []*pb.ServiceObservation{service}}, Workers: []workerTarget{{ID: int(gdc), Address: addr, Slot: w.slot, RestartHost: target.host}}}
+	raw, err := json.Marshal(record)
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO runInstances VALUES(?,?,?)", instance, n, raw)
+	require.NoError(t, err)
+	raw, err = json.Marshal(&pb.RunOperation{RequestId: primary, OperationId: primary, RunInstanceId: instance, Action: "stop", RunNumber: int32(n)})
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO runOperations VALUES(?,'',?)", primary, raw)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE runControl SET active_instance=?,latest_request=? WHERE id=1", instance, primary)
+	require.NoError(t, err)
+	req := connect.NewRequest(&pb.RestartServicesRequest{RequestId: uuid.NewString(), ExpectedIdleRevision: initial.Revision, ExpectedRunInstanceId: instance, RecoverUnresponsive: true})
+	_, err = s.RestartServices(ctx, req)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	record.Run.Phase = "stopping"
+	record.stage("", "stopping", "")
+	require.False(t, canRecoverRun(record.Run), "ordinary cleanup must stay protected")
+	record.Run.Stages[0].At = time.Now().Add(-stalledCleanupTimeout - time.Second).Format(time.RFC3339Nano)
+	require.True(t, canRecoverRun(record.Run), "a stalled cleanup must be recoverable")
+	raw, err = json.Marshal(record)
+	require.NoError(t, err)
+	_, err = db.Exec("UPDATE runInstances SET record=? WHERE instance=?", raw, instance)
+	require.NoError(t, err)
+	before, err := s.GetRunControlState(ctx, connect.NewRequest(&pb.StateQuery{}))
+	require.NoError(t, err)
+	require.Contains(t, before.Msg.Actions, "restart")
+	accepted, err := s.RestartServices(ctx, req)
+	require.NoError(t, err)
+	restartID = accepted.Msg.OperationId
+	during, err := s.snapshot(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "restarting", during.Phase)
+	require.Empty(t, during.Actions)
+	s.restartRemote = func(context.Context, string, string) (string, error) { w.reboot(); return "", nil }
+	require.NoError(t, s.advance(ctx))
+	op, err := s.GetOperation(ctx, connect.NewRequest(&pb.OperationQuery{RequestId: restartID}))
+	require.NoError(t, err)
+	require.Equal(t, "succeeded", op.Msg.Outcome)
+	var states []string
+	for _, ev := range op.Msg.RestartEvents {
+		states = append(states, ev.State)
+		require.NotEmpty(t, ev.At)
+	}
+	require.Equal(t, []string{"queued", "restarting", "ready"}, states)
+	require.NoError(t, s.advance(ctx))
+	after, err := s.snapshot(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "idle", after.Phase)
+	run, err := readRun(ctx, db, instance)
+	require.NoError(t, err)
+	require.Equal(t, "failed", run.Run.Phase)
 }

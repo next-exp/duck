@@ -42,6 +42,8 @@ message RunOperation {
   string updated_at = 8;
   string operation_id = 9;
   repeated RestartTargetStatus restart_targets = 10;
+  repeated StageEvent restart_events = 11;
+  bool recover_unresponsive = 12;
 }
 message ServiceObservation {
   string name = 1;

@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"strconv"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -15,7 +18,7 @@ import (
 
 // All admissions serialize on the same runControl row as PrepareRun.
 func pendingRestart(ctx context.Context, tx *sql.Tx, h lifecycleHead) (string, bool, error) {
-	if h.latest == "" || h.active != "" {
+	if h.latest == "" {
 		return "", false, nil
 	}
 	op, _, err := readOperation(ctx, tx, h.latest)
@@ -25,12 +28,36 @@ func pendingRestart(ctx context.Context, tx *sql.Tx, h lifecycleHead) (string, b
 	return h.latest, op.Action == "restart" && op.Outcome == "accepted", nil
 }
 
+const stalledCleanupTimeout = 30 * time.Second
+
+func canRecoverRun(run *pb.Acquisition) bool {
+	if run.Phase == "failing" {
+		return true
+	}
+	if run.Phase != "stopping" && run.Phase != "aborting" {
+		return false
+	}
+	for _, service := range run.Services {
+		if service.State == "unknown" || service.Detail != "" {
+			return true
+		}
+	}
+	for i := len(run.Stages) - 1; i >= 0; i-- {
+		stage := run.Stages[i]
+		if stage.Service == "" && stage.State == run.Phase {
+			start, err := time.Parse(time.RFC3339Nano, stage.At)
+			return err == nil && time.Since(start) >= stalledCleanupTimeout
+		}
+	}
+	return false
+}
+
 func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServicesRequest) (*pb.RunOperation, error) {
 	id, pre := req.RequestId, req.ExpectedIdleRevision
 	if id == "" {
 		id = uuid.NewString()
 	}
-	if !validID(id) || (pre != "" && !validID(pre)) {
+	if !validID(id) || (pre != "" && !validID(pre)) || (req.ExpectedRunInstanceId != "" && !validID(req.ExpectedRunInstanceId)) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid request ID or idle revision"))
 	}
 	tx, err := s.historyDB.BeginTx(ctx, nil)
@@ -44,7 +71,7 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 	}
 	old, prior, err := readOperation(ctx, tx, id)
 	if err == nil {
-		if old.Action != "restart" || prior != pre {
+		if old.Action != "restart" || prior != pre || old.RunInstanceId != req.ExpectedRunInstanceId || old.RecoverUnresponsive != req.RecoverUnresponsive {
 			return nil, conflict("request ID already used with different inputs")
 		}
 		return old, nil
@@ -52,7 +79,7 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	if h.active != "" || (pre != "" && pre != h.revision) {
+	if h.active != req.ExpectedRunInstanceId || (pre != "" && pre != h.revision) {
 		return nil, conflict("acquisition or idle revision changed")
 	}
 	if _, pending, err := pendingRestart(ctx, tx, h); err != nil {
@@ -65,7 +92,35 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	if run.Start.Valid && !run.Stop.Valid {
+	var runWorkers map[string]workerTarget
+	var current *pb.Acquisition
+	if h.active != "" {
+		record, err := readRun(ctx, tx, h.active)
+		if err != nil {
+			return nil, err
+		}
+		current = record.Run
+		if !canRecoverRun(current) || pre == "" || !req.RecoverUnresponsive {
+			return nil, conflict("restart requires a failed run or stalled cleanup and confirmation of the current run")
+		}
+		if len(current.Services) != len(record.Workers) {
+			return nil, conflict("incomplete worker inventory for this run")
+		}
+		runWorkers = make(map[string]workerTarget, len(record.Workers))
+		checkedConfig := false
+		for i, service := range current.Services {
+			worker := record.Workers[i]
+			if worker.RestartHost == "" && !checkedConfig {
+				// Older runs stored the RPC endpoint and configuration digest only.
+				if err := verifyConfiguration(tx, &record); err != nil {
+					return nil, err
+				}
+				checkedConfig = true
+			}
+			runWorkers[service.Role+"/"+service.Name] = worker
+		}
+	}
+	if run.Start.Valid && !run.Stop.Valid && (current == nil || current.RunNumber != run.ID) {
 		return nil, conflict("acquisition is active")
 	}
 	gdcs, err := q.ListGDCs(ctx)
@@ -78,6 +133,10 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 	}
 	now := timestamp()
 	op := &pb.RunOperation{RequestId: id, OperationId: id, Action: "restart", Outcome: "accepted", AcceptedAt: now, UpdatedAt: now}
+	op.RecoverUnresponsive = req.RecoverUnresponsive
+	if current != nil {
+		op.RunInstanceId, op.RunNumber = current.RunInstanceId, current.RunNumber
+	}
 	data, err := json.Marshal(op)
 	if err != nil {
 		return nil, err
@@ -86,27 +145,46 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 		return nil, err
 	}
 	count := 0
-	add := func(name, role, host, ip string, port int32) error {
+	add := func(name, role, host, ip string, port, serviceID int32, enabled bool) error {
+		if current != nil {
+			worker, found := runWorkers[role+"/"+name]
+			if !found {
+				return nil
+			}
+			addr := "http://" + net.JoinHostPort(ip, strconv.Itoa(int(port)))
+			if worker.ID != int(serviceID) || worker.Address != addr {
+				return conflict("restart inventory changed for " + name)
+			}
+			if worker.RestartHost != "" {
+				host = worker.RestartHost
+			}
+			delete(runWorkers, role+"/"+name)
+		} else if !enabled {
+			return nil
+		}
 		if name == "" || host == "" || ip == "" || port < 1 || port > 65535 {
 			return conflict("incomplete restart inventory for " + role + " " + name)
 		}
 		_, err := tx.ExecContext(ctx, "INSERT INTO serviceRestartTargets(operation_id,target_index,name,role,host,ip,port,detail) VALUES(?,?,?,?,?,?,?,'')", id, count, name, role, host, ip, port)
+		if err != nil {
+			return err
+		}
+		err = recordRestartEvent(ctx, tx, id, restartTarget{index: count}, "queued", "")
 		count++
 		return err
 	}
 	for _, g := range gdcs {
-		if g.Enabled.Bool {
-			if err := add(g.Name.String, "gdc", g.Hostname.String, g.Ip.String, g.GrpcPort.Int32); err != nil {
-				return nil, err
-			}
+		if err := add(g.Name.String, "gdc", g.Hostname.String, g.Ip.String, g.GrpcPort.Int32, g.ID, g.Enabled.Bool); err != nil {
+			return nil, err
 		}
 	}
 	for _, l := range ldcs {
-		if l.Enabled.Bool {
-			if err := add(l.Name.String, "ldc", l.Hostname.String, l.Ip.String, l.GrpcPort.Int32); err != nil {
-				return nil, err
-			}
+		if err := add(l.Name.String, "ldc", l.Hostname.String, l.Ip.String, l.GrpcPort.Int32, l.ID, l.Enabled.Bool); err != nil {
+			return nil, err
 		}
+	}
+	if len(runWorkers) != 0 {
+		return nil, conflict("restart inventory differs from the active run")
 	}
 	if count == 0 {
 		return nil, conflict("no enabled acquisition services")
@@ -118,8 +196,17 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 	return op, tx.Commit()
 }
 
+func recordRestartEvent(ctx context.Context, tx *sql.Tx, id string, t restartTarget, state, detail string) error {
+	at := time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z")
+	_, err := tx.ExecContext(ctx, "INSERT INTO serviceRestartEvents(operation_id,target_index,state,at_utc,detail,previous_container_start) VALUES(?,?,?,?,?,?)", id, t.index, state, at, detail, t.previousBoot)
+	return err
+}
+
 func readRestartTargets(ctx context.Context, db database.DBTX, id string) ([]restartTarget, error) {
-	rows, err := db.QueryContext(ctx, "SELECT target_index,name,role,host,ip,port,state,previous_slot,detail FROM serviceRestartTargets WHERE operation_id=? ORDER BY target_index", id)
+	rows, err := db.QueryContext(ctx, `SELECT t.target_index,t.name,t.role,t.host,t.ip,t.port,t.state,t.previous_slot,t.detail,COALESCE(e.previous_container_start,'')
+	FROM serviceRestartTargets t LEFT JOIN serviceRestartEvents e
+	ON e.operation_id=t.operation_id AND e.target_index=t.target_index AND e.state='restarting'
+	WHERE t.operation_id=? ORDER BY t.target_index`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +214,7 @@ func readRestartTargets(ctx context.Context, db database.DBTX, id string) ([]res
 	var targets []restartTarget
 	for rows.Next() {
 		var t restartTarget
-		if err = rows.Scan(&t.index, &t.name, &t.role, &t.host, &t.ip, &t.port, &t.state, &t.slot, &t.detail); err != nil {
+		if err = rows.Scan(&t.index, &t.name, &t.role, &t.host, &t.ip, &t.port, &t.state, &t.slot, &t.detail, &t.previousBoot); err != nil {
 			return nil, err
 		}
 		targets = append(targets, t)
@@ -143,7 +230,21 @@ func loadRestartProgress(ctx context.Context, db database.DBTX, op *pb.RunOperat
 	for _, t := range targets {
 		op.RestartTargets = append(op.RestartTargets, &pb.RestartTargetStatus{Name: t.name, Role: t.role, Host: t.host, State: t.state, Detail: t.detail})
 	}
-	return nil
+	rows, err := db.QueryContext(ctx, `SELECT e.at_utc,CONCAT(t.name,' on ',t.host),e.state,e.detail FROM serviceRestartEvents e
+	JOIN serviceRestartTargets t USING(operation_id,target_index)
+	WHERE e.operation_id=? ORDER BY e.at_utc,e.target_index`, op.RequestId)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		event := new(pb.StageEvent)
+		if err := rows.Scan(&event.At, &event.Service, &event.State, &event.Detail); err != nil {
+			return err
+		}
+		op.RestartEvents = append(op.RestartEvents, event)
+	}
+	return rows.Err()
 }
 
 // Lock the operation, not the lifecycle head, for the duration of execution.
@@ -174,8 +275,17 @@ func (s *DuckAPIServer) executeRestart(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	for i := range targets {
+		targets[i].owner = op.RunInstanceId
+		targets[i].recoverUnresponsive = op.RecoverUnresponsive
+	}
 	save := func(t restartTarget, state, detail string) error {
-		res, err := s.historyDB.ExecContext(ctx, "UPDATE serviceRestartTargets SET state=?,previous_slot=?,detail=? WHERE operation_id=? AND target_index=? AND state=?", state, t.slot, detail, id, t.index, t.state)
+		progress, err := s.historyDB.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer progress.Rollback()
+		res, err := progress.ExecContext(ctx, "UPDATE serviceRestartTargets SET state=?,previous_slot=?,detail=? WHERE operation_id=? AND target_index=? AND state=?", state, t.slot, detail, id, t.index, t.state)
 		if err != nil {
 			return err
 		}
@@ -186,7 +296,10 @@ func (s *DuckAPIServer) executeRestart(ctx context.Context, id string) error {
 		if n != 1 {
 			return fmt.Errorf("restart target %s changed concurrently", t.name)
 		}
-		return nil
+		if err := recordRestartEvent(ctx, progress, id, t, state, detail); err != nil {
+			return err
+		}
+		return progress.Commit()
 	}
 	if err := restartFleet(ctx, targets, save, s.restartRemote); err != nil {
 		return err
@@ -196,9 +309,11 @@ func (s *DuckAPIServer) executeRestart(ctx context.Context, id string) error {
 		return err
 	}
 	var problems error
+	verified := false
 	for _, t := range targets {
 		switch t.state {
 		case "ready":
+			verified = true
 		case "unconfirmed":
 			// Keep the operation accepted and the lifecycle reservation intact.
 			// Target observations were journaled outside this transaction.
@@ -212,6 +327,21 @@ func (s *DuckAPIServer) executeRestart(ctx context.Context, id string) error {
 	outcome, detail := "succeeded", ""
 	if problems != nil {
 		outcome, detail = "failed", problems.Error()
+	}
+	if verified && op.RunInstanceId != "" {
+		record, err := readRun(ctx, tx, op.RunInstanceId)
+		if err != nil {
+			return err
+		}
+		if record.Run.Phase != "failing" {
+			record.Run.Phase = "failing"
+			record.Run.Detail = "Operator restarted acquisition services during run cleanup"
+			record.Run.UpdatedAt = timestamp()
+			record.stage("", record.Run.Phase, record.Run.Detail)
+			if err := saveRun(ctx, tx, &record); err != nil {
+				return err
+			}
+		}
 	}
 	if err = updateOutcome(ctx, tx, id, outcome, detail); err != nil {
 		return err

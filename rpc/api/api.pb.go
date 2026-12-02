@@ -174,8 +174,11 @@ type RestartServicesRequest struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	RequestId            string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	ExpectedIdleRevision string                 `protobuf:"bytes,2,opt,name=expected_idle_revision,json=expectedIdleRevision,proto3" json:"expected_idle_revision,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Recovery of an active run must name the exact failing or stopping instance.
+	ExpectedRunInstanceId string `protobuf:"bytes,3,opt,name=expected_run_instance_id,json=expectedRunInstanceId,proto3" json:"expected_run_instance_id,omitempty"`
+	RecoverUnresponsive   bool   `protobuf:"varint,4,opt,name=recover_unresponsive,json=recoverUnresponsive,proto3" json:"recover_unresponsive,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *RestartServicesRequest) Reset() {
@@ -220,6 +223,20 @@ func (x *RestartServicesRequest) GetExpectedIdleRevision() string {
 		return x.ExpectedIdleRevision
 	}
 	return ""
+}
+
+func (x *RestartServicesRequest) GetExpectedRunInstanceId() string {
+	if x != nil {
+		return x.ExpectedRunInstanceId
+	}
+	return ""
+}
+
+func (x *RestartServicesRequest) GetRecoverUnresponsive() bool {
+	if x != nil {
+		return x.RecoverUnresponsive
+	}
+	return false
 }
 
 type RestartServicesResponse struct {
@@ -4477,11 +4494,13 @@ const file_api_proto_rawDesc = "" +
 	"\x17GetProcessStatesRequest\"N\n" +
 	"\x18GetProcessStatesResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"m\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xd9\x01\n" +
 	"\x16RestartServicesRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x124\n" +
-	"\x16expected_idle_revision\x18\x02 \x01(\tR\x14expectedIdleRevision\"p\n" +
+	"\x16expected_idle_revision\x18\x02 \x01(\tR\x14expectedIdleRevision\x127\n" +
+	"\x18expected_run_instance_id\x18\x03 \x01(\tR\x15expectedRunInstanceId\x121\n" +
+	"\x14recover_unresponsive\x18\x04 \x01(\bR\x13recoverUnresponsive\"p\n" +
 	"\x17RestartServicesResponse\x12!\n" +
 	"\foperation_id\x18\x03 \x01(\tR\voperationId\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +

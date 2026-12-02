@@ -13,6 +13,18 @@ CREATE TABLE IF NOT EXISTS serviceRestartTargets (
   FOREIGN KEY (operation_id) REFERENCES runOperations(request_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS serviceRestartEvents (
+  operation_id CHAR(36) NOT NULL,
+  target_index INT NOT NULL,
+  state VARCHAR(16) NOT NULL,
+  at_utc VARCHAR(32) NOT NULL,
+  detail TEXT NOT NULL,
+  previous_container_start VARCHAR(40) NOT NULL DEFAULT '',
+  PRIMARY KEY (operation_id, target_index, state),
+  FOREIGN KEY (operation_id, target_index) REFERENCES serviceRestartTargets(operation_id, target_index) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+
 -- Earlier restart controllers released run control after a verification timeout.
 -- Reconcile the current restart only. Newer operations own their own lifecycle.
 START TRANSACTION;

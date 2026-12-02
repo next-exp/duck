@@ -426,12 +426,16 @@ it is not a database or end-to-end latency measurement.
 
 ### Restarting acquisition services
 
-Apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration and before running this API on an existing database. New schemas include the table.
+Apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration and before running this API on an existing database. New schemas include the restart target and event tables.
 If you ran an earlier draft of this restart feature, stop the API controllers and reapply the migration before starting the updated controllers. It restores the reservation for a latest restart that timed out while waiting for a replacement.
 
 `RestartServices` reserves run control in MySQL and returns an operation ID. Clients can supply a UUID `request_id` for retries and the displayed `expected_idle_revision` to reject a stale click. A fresh client reads `GetRunControlState` to discover the current phase and per-target progress. `GetOperation` retrieves an earlier result by ID.
 
-Every controller shares the reservation. While the phase is `restarting`, acquisition commands are unavailable. The API snapshots enabled targets and checks every worker before dispatch. A reachable worker must identify itself, be initialized and have no run owner. For an unreachable Docker worker the API checks its state over SSH. Only a single matching container in the exited or created state qualifies for recovery. A preflight failure marks all untouched targets skipped.
+The frontend enables **Restart services** when run control advertises the `restart` action. Operators confirm the selected revision and, during cleanup, the run instance in a modal. Preparing, ready and acquiring runs are protected. Recovery is available immediately for a failing run. Stopping or aborting runs also allow recovery when a worker reports an error, becomes unreachable, or cleanup lasts 30 seconds. Recovery that interrupts cleanup can leave final statistics incomplete. The run is then recorded as failed.
+
+While a restart is pending, new runs and duplicate restarts are blocked. Preflight checks each enabled target, or the original workers of the run being recovered. A reachable worker must be idle and unowned or belong to that specific run. For an unreachable Docker worker, the API can restart a single stopped container. With explicit recovery confirmation it can also restart a running container with an unresponsive RPC endpoint. In that case the API records Docker's container start time and verifies it changed before accepting the replacement.
+
+The Messages log includes timestamped entries for each worker transition and the overall result. Reloading the frontend restores the latest restart from its MySQL event journal.
 
 Up to three SSH hosts restart concurrently. Workers with the same configured SSH hostname restart sequentially, even when their RPC addresses differ. Each replacement must report the expected name and role, an initialized state, no run owner and a new idle slot.
 
@@ -441,13 +445,14 @@ If verification times out after dispatch, the target becomes `unconfirmed`. DUCK
 | --- | --- | --- |
 | `next100` (default) | `duck` | Compose project `duck-daq` in `/home/duck/duck-daq`, service `gdc` or `ldc` |
 | `duck-prod` | `dateuser` | Container `duck-prod-gdc-1` or `duck-prod-ldc-1` |
-| `legacy` | `dateuser` | Script `/home/dateuser/duck/restart_gdc.sh` or `restart_ldc.sh`. Requires a reachable idle worker. |
+| `legacy` | `dateuser` | Script `/home/dateuser/duck/restart_gdc.sh` or `restart_ldc.sh`. Requires a reachable worker that passes the ownership check. |
 
-`DUCK_RESTART_USER` overrides the SSH account. `DUCK_RESTART_SSH_DIR` holds `id_rsa` and the pinned `known_hosts` file and defaults to the API user's `.ssh` directory. `DUCK_RESTART_SSH_PORT` defaults to 22. For restricted SSH keys, allow the selected restart command and its read-only container-state query for each role. The NEXT100 commands for a GDC appear below.
+`DUCK_RESTART_USER` overrides the SSH account. `DUCK_RESTART_SSH_DIR` holds `id_rsa` and the pinned `known_hosts` file and defaults to the API user's `.ssh` directory. `DUCK_RESTART_SSH_PORT` defaults to 22. For restricted SSH keys, allow the selected restart command and its read-only state and start-time queries for each role. The NEXT100 commands for a GDC appear below.
 
 ```sh
 docker compose --project-directory /home/duck/duck-daq -p duck-daq restart gdc
 docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --format '{{.State}}' gdc
+docker container inspect --format '{{.State.StartedAt}}' "$(docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --quiet gdc)"
 ```
 
-For `duck-prod`, the equivalents are `docker container restart duck-prod-gdc-1` and `docker container inspect --format '{{.State.Status}}' duck-prod-gdc-1`. Substitute `ldc` for the LDC.
+For `duck-prod`, the equivalents are `docker container restart duck-prod-gdc-1`, `docker container inspect --format '{{.State.Status}}' duck-prod-gdc-1` and `docker container inspect --format '{{.State.StartedAt}}' duck-prod-gdc-1`. Substitute `ldc` for the LDC.

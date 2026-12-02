@@ -153,7 +153,7 @@ export const test = base.extend<{
     })
 
     await page.route('**/apiService.RunLifecycleV2/GetRunControlState', route =>
-      fulfillJson(route, { revision: 'idle-revision', phase: 'idle', actions: ['start'] }))
+      fulfillJson(route, { revision: 'idle-revision', phase: 'idle', actions: ['start', 'restart'] }))
 
     await page.route('**/apiService.DuckAPI/RestartServices', async route => {
       await fulfillJson(route, {})
