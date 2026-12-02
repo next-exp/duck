@@ -2,11 +2,9 @@
 import { useMessagesStore } from "@/stores/messages";
 import AlertError from './AlertError.vue';
 import { storeToRefs } from 'pinia'
-import { onMounted, computed, ref } from 'vue';
-import type { PropType, Ref } from 'vue';
 
 const store = useMessagesStore()
-const { status, runNumber, errorStates, errorRunNumber } = storeToRefs(store)
+const { status, runNumber, runControlState, errorStates, errorRunNumber } = storeToRefs(store)
 </script>
 
 <template>
@@ -14,9 +12,10 @@ const { status, runNumber, errorStates, errorRunNumber } = storeToRefs(store)
   <AlertError v-if="errorStates" :text="`Error: ${errorStates}`" />
   <AlertError v-if="errorRunNumber" :text="`Error: ${errorRunNumber}`" />
     <h2 class="text-xl font-bold">Status</h2>
-    <div class="flex-col gap-2">
-      <p><span class="font-bold">State:</span> {{ status }}</p>
-      <p><span class="font-bold">Run number:</span> {{ runNumber }}</p>
+    <div class="flex-col gap-2" role="status">
+      <p><span class="font-bold">State:</span> {{ runControlState?.phase.toUpperCase() ?? status }}</p>
+      <p><span class="font-bold">Run number:</span> {{ runControlState?.current?.runNumber ?? runControlState?.latestOperation?.runNumber ?? runNumber }}</p>
     </div>
+    <AlertError v-if="runControlState?.detail" :text="runControlState.detail" />
   </div>
 </template>

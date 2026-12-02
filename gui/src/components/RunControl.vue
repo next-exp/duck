@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import duckApiClient, { runLifecycle } from '@/api/client'
-import type { ControlSnapshot } from '@/gen/lifecycle_pb'
+import { storeToRefs } from 'pinia'
+import { useMessagesStore } from '@/stores/messages'
 import AlertError from './AlertError.vue'
 
-const snapshot = shallowRef<ControlSnapshot>()
+const { runControlState: snapshot } = storeToRefs(useMessagesStore())
 const errorMsg = ref('')
 const connectionError = ref('')
 const busy = ref(false)
@@ -77,6 +78,7 @@ onMounted(() => {
 onUnmounted(() => {
   mounted = false
   ++refreshSequence
+  snapshot.value = undefined
   window.clearTimeout(interval)
   window.removeEventListener('focus', refresh)
   window.removeEventListener('online', refresh)
@@ -84,11 +86,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="bg-slate-300 flex flex-col gap-2 w-fit m-2 p-2 rounded-md">
+  <section aria-labelledby="run-control-heading" class="bg-slate-300 flex flex-col gap-2 w-fit m-2 p-2 rounded-md">
     <AlertError v-if="errorMsg" :text="`Error: ${errorMsg}`" />
 
     <div class="flex">
-      <h2 class="text-xl font-bold">Run control</h2>
+      <h2 id="run-control-heading" class="text-xl font-bold">Run control</h2>
       <div class="form-control mx-2">
         <label class="label flex gap-2" for="lock-controls">
           <input type="checkbox" v-model="enabledControlButtons" id="lock-controls" class="toggle toggle-md" />
@@ -98,24 +100,12 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <p role="status">{{ snapshot?.current ? 'Run ' + snapshot.current.runNumber + ' · ' : '' }}{{ snapshot?.phase ?? 'Run state unavailable' }}</p>
-    <p v-if="snapshot?.detail">{{ snapshot.detail }}</p>
-    <p v-if="connectionError">{{ connectionError }}</p>
-    <p v-if="snapshot?.latestOperation?.detail">{{ snapshot.latestOperation.detail }}</p>
-    <ul v-if="snapshot?.current"><li v-for="service in snapshot.current.services" :key="service.role + service.name">
-      <details><summary>{{ service.name }} · {{ service.state }} {{ service.detail }}</summary>
-        <ul>
-          <li v-for="item in service.requirements" :key="item">
-            {{ item }}<span v-if="!item.endsWith(' disabled')"> · {{ service.readyComponents?.includes(item) ? 'ready' : 'pending' }}</span>
-          </li>
-        </ul>
-      </details>
-    </li></ul>
+    <AlertError v-if="connectionError" :text="`Run control unavailable: ${connectionError}`" />
     <div class="flex flex-col md:flex-row gap-2">
       <button data-testid="start-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('start')" @click="act('start')" class="btn btn-success">Start run</button>
       <button data-testid="stop-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('stop')" @click="act('stop')" class="btn btn-error">Stop run</button>
       <button v-if="snapshot?.actions.includes('abort')" data-testid="abort-run-button" :disabled="!enabledControlButtons || busy" @click="act('abort')" class="btn">Abort preparation</button>
       <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy" @click="act('restart')" class="btn bg-amber-500 border-amber-600">Restart services</button>
     </div>
-  </div>
+  </section>
 </template>

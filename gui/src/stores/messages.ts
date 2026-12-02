@@ -1,4 +1,4 @@
-import { ref, computed, watch, getCurrentInstance } from "vue";
+import { ref, shallowRef, computed, watch, getCurrentInstance } from "vue";
 import type { Ref } from "vue";
 import { defineStore } from "pinia";
 import dayjs from "dayjs";
@@ -7,6 +7,7 @@ import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import { useGDCStore } from "../stores/gdc";
 import { useLDCStore } from "../stores/ldc";
+import type { ControlSnapshot, RunOperation } from '@/gen/lifecycle_pb';
 import type { GDC, LDC } from '@/gen/api_pb';
 import { storeToRefs } from "pinia";
 import duckApiClient from "@/api/client";
@@ -92,7 +93,28 @@ export const useMessagesStore = defineStore("messages", () => {
   const waitForSummaries: Ref<boolean> = ref(false);
   const nSummariesReceived: Ref<number> = ref(0);
 
+  const runControlState = shallowRef<ControlSnapshot>();
+  let lastLoggedOperation: RunOperation | undefined;
+  watch(() => runControlState.value?.latestOperation, (operation) => {
+    if (!operation?.detail) return;
+    if (operation.operationId === lastLoggedOperation?.operationId && operation.detail === lastLoggedOperation?.detail) return;
+    lastLoggedOperation = operation;
+    appendMessage({
+      host: "api",
+      timestamp: operation.updatedAt,
+      type: ["failing", "failed"].includes(operation.outcome) ? "error" : "info",
+      value: `Run ${operation.runNumber}: ${operation.detail}`,
+      run: operation.runNumber,
+    });
+  });
+
   const numberOfMessages = 200;
+  function appendMessage(message: MessageType) {
+    messages.value.push(message);
+    if (messages.value.length > numberOfMessages) {
+      messages.value.splice(0, messages.value.length - numberOfMessages);
+    }
+  }
   const errorCentrifuge: Ref<string> = ref("");
   const warningCentrifuge: Ref<string> = ref("");
 
@@ -287,16 +309,10 @@ export const useMessagesStore = defineStore("messages", () => {
             value: summaryStr,
             run: 0,
           };
-          messages.value.push(evtToPrint);
-          if (messages.value.length > numberOfMessages) {
-            messages.value.splice(0, messages.value.length - numberOfMessages);
-          }
+          appendMessage(evtToPrint);
           break;
         default:
-          messages.value.push(evtParsed);
-          if (messages.value.length > numberOfMessages) {
-            messages.value.splice(0, messages.value.length - numberOfMessages);
-          }
+          appendMessage(evtParsed);
       }
     } catch (error) {
       console.error("Error processing message:", error);
@@ -387,6 +403,7 @@ export const useMessagesStore = defineStore("messages", () => {
     byteRateCurrentTotal,
 
     states,
+    runControlState,
     fileNumbers,
     status,
     runNumber,
