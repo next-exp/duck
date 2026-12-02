@@ -94,6 +94,11 @@ export const useMessagesStore = defineStore("messages", () => {
   const nSummariesReceived: Ref<number> = ref(0);
 
   const runControlState = shallowRef<ControlSnapshot>();
+  // Finishing a run allocates the next number, even when another client stopped it.
+  watch(() => runControlState.value?.revision, revision => {
+    if (revision && !runControlState.value?.current) void getRunNumber();
+  });
+
   let lastLoggedOperation: RunOperation | undefined;
   watch(() => runControlState.value?.latestOperation, (operation) => {
     if (!operation?.detail) return;
@@ -372,12 +377,16 @@ export const useMessagesStore = defineStore("messages", () => {
     }
   }
 
+  let runNumberRequest = 0;
   async function getRunNumber() {
+    const request = ++runNumberRequest;
     try {
       const response = await duckApiClient.getRunNumber({})
+      if (request !== runNumberRequest) return;
       runNumber.value = Number(response.runNumber)
       errorRunNumber.value = ""
     } catch (error: any) {
+      if (request !== runNumberRequest) return;
       console.log(error)
       errorRunNumber.value = error.message
     }

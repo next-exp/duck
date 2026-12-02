@@ -285,19 +285,29 @@ func (s *DuckAPIServer) advance(ctx context.Context) error {
 	if e = tx.Commit(); e != nil {
 		return e
 	}
-	if previous != phase && phase == "ready" {
-		s.notifyTopi("start", r.Run.RunNumber)
-		if !s.devVersion {
-			if e = os.WriteFile("/tmp/date_runnumber.txt", []byte(strconv.Itoa(int(r.Run.RunNumber))), 0644); e != nil {
-				log.Printf("write run number: %v", e)
-			}
-		}
-	}
-	if terminal && phase == "stopped" {
-		s.notifyTopi("stop", r.Run.RunNumber)
+	if previous != phase {
+		s.onRunPhaseChange(r.Run)
 	}
 	return nil
 }
+
+// Run external side effects only after the new phase is committed.
+func (s *DuckAPIServer) onRunPhaseChange(run *pb.Acquisition) {
+	switch run.Phase {
+	case "ready":
+		s.notifyTopi("start", run.RunNumber)
+		if !s.devVersion {
+			if err := os.WriteFile("/tmp/date_runnumber.txt", []byte(strconv.Itoa(int(run.RunNumber))), 0644); err != nil {
+				log.Printf("write run number: %v", err)
+			}
+		}
+	case "stopped", "failed":
+		if run.ReadyAt != "" {
+			s.notifyTopi("stop", run.RunNumber)
+		}
+	}
+}
+
 func finishRun(ctx context.Context, tx *sql.Tx, r *runRecord) error {
 	for i, s := range r.Run.Services {
 		if !s.StatisticsAvailable {

@@ -14,7 +14,7 @@ const { status, runNumber, runControlState, errorStates, errorRunNumber } = stor
     <h2 class="text-xl font-bold">Status</h2>
     <div class="flex-col gap-2" role="status">
       <p><span class="font-bold">State:</span> {{ runControlState?.phase.toUpperCase() ?? status }}</p>
-      <p><span class="font-bold">Run number:</span> {{ runControlState?.current?.runNumber ?? runControlState?.latestOperation?.runNumber ?? runNumber }}</p>
+      <p><span class="font-bold">Run number:</span> {{ runControlState?.current?.runNumber ?? runNumber }}</p>
     </div>
     <AlertError v-if="runControlState?.detail" :text="runControlState.detail" />
   </div>

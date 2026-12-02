@@ -67,21 +67,47 @@ func TestListTopiConfigurationsUsesBearerToken(t *testing.T) {
 	require.True(t, resp.Msg.Configurations[0].IsDefault)
 }
 
-func TestNotifyTopiStartIsAsynchronousAndUsesSelectedConfiguration(t *testing.T) {
-	q := mocks.NewQuerier(t)
-	q.On("GetTopiParams", mock.Anything).Return(database.Topiparam{Enabled: true, SelectedConfiguration: "kr.yml"}, nil)
-	s := NewDuckAPIServerWithQuerier(q, "", "", false)
-	messages := make(chan []byte, 1)
-	s.topiPublisher = captureTopiPublisher{messages: messages}
-	s.notifyTopi("start", 42)
-	select {
-	case body := <-messages:
-		var message map[string]any
-		require.NoError(t, json.Unmarshal(body, &message))
-		require.Equal(t, float64(42), message["run_number"])
-		require.Equal(t, "start", message["operation"])
-		require.Equal(t, "kr.yml", message["config"])
-	case <-time.After(time.Second):
-		t.Fatal("TOPI notification was not published")
+func TestTopiNotificationsOnRunPhaseChange(t *testing.T) {
+	const readyAt = "2026-12-01T11:00:00Z"
+	for _, tc := range []struct {
+		name, phase, readyAt, operation string
+	}{
+		{"workers ready", "ready", readyAt, "start"},
+		{"normal stop", "stopped", readyAt, "stop"},
+		{"worker failed after ready", "failed", readyAt, "stop"},
+		{"preparation failed", "failed", "", ""},
+		{"preparation aborted", "aborted", "", ""},
+		{"failure cleanup in progress", "failing", readyAt, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := mocks.NewQuerier(t)
+			q.On("GetTopiParams", mock.Anything).Return(database.Topiparam{Enabled: true, SelectedConfiguration: "kr.yml"}, nil).Maybe()
+			s := NewDuckAPIServerWithQuerier(q, "", "", true)
+			messages := make(chan []byte, 1)
+			s.topiPublisher = captureTopiPublisher{messages: messages}
+			s.onRunPhaseChange(&pb.Acquisition{RunNumber: 42, Phase: tc.phase, ReadyAt: tc.readyAt})
+			if tc.operation == "" {
+				select {
+				case body := <-messages:
+					t.Fatalf("unexpected TOPI message: %s", body)
+				case <-time.After(100 * time.Millisecond):
+				}
+				return
+			}
+			select {
+			case body := <-messages:
+				var message map[string]any
+				require.NoError(t, json.Unmarshal(body, &message))
+				require.Equal(t, float64(42), message["run_number"])
+				require.Equal(t, tc.operation, message["operation"])
+				if tc.operation == "start" {
+					require.Equal(t, "kr.yml", message["config"])
+				} else {
+					require.NotContains(t, message, "config")
+				}
+			case <-time.After(time.Second):
+				t.Fatal("TOPI notification was not published")
+			}
+		})
 	}
 }

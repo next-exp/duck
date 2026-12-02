@@ -6,6 +6,8 @@ test('a fresh browser can stop a run it discovered after reload and start the ne
   let phase = 'ready'
   const commands: Array<{method: string, input: Record<string,string>}> = []
   await page.route('**/apiService.DuckAPI/*', route => route.fulfill({ json: {} }))
+  await page.route('**/apiService.DuckAPI/GetRunNumber', route =>
+    route.fulfill({ json: {runNumber: phase === 'ready' ? 52 : 53} }))
   await page.route('**/apiService.RunLifecycleV2/*', async route => {
     const method = route.request().url().split('/').pop()!
     if (method === 'GetRunControlState') {
@@ -17,7 +19,8 @@ test('a fresh browser can stop a run it discovered after reload and start the ne
               services: [{ name: 'gdc-1', state: 'RUNNING', requirements: ['TCP listener'], readyComponents: ['TCP listener'] }],
             },
           }
-        : { phase, revision: 'next-idle', actions: ['start'] } })
+        : { phase, revision: 'next-idle', actions: ['start'],
+            latestOperation: {runNumber: 52, runInstanceId: 'instance-A', outcome: 'stopped'} } })
     }
     commands.push({method,input:route.request().postDataJSON()})
     phase = 'idle'
@@ -33,6 +36,8 @@ test('a fresh browser can stop a run it discovered after reload and start the ne
   await page.reload()
   await page.locator('#lock-controls').check()
   await page.getByTestId('stop-run-button').click()
+  await expect(status).toContainText('State: IDLE')
+  await expect(status).toContainText('Run number: 53')
   await page.getByTestId('start-run-button').click()
   await expect.poll(() => commands.length).toBe(2)
   expect(commands[0]).toEqual({method:'StopRunInstance',input:{requestId:expect.any(String),expectedRunInstanceId:'instance-A'}})
