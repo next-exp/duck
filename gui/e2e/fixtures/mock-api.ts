@@ -141,6 +141,9 @@ export const test = base.extend<{
       await fulfillJson(route, { runNumber: '12345' })
     })
 
+    await page.route('**/apiService.DuckAPI/GetRateHistory', route =>
+      fulfillJson(route, {run: route.request().postDataJSON().run, hasData: false, bins: []}))
+
     await page.route('**/apiService.DuckAPI/GetProcessStates', async route => {
       await fulfillJson(route, {})
     })

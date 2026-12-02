@@ -1,183 +1,86 @@
+import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+
+const update = '**/apiService.DuckAPI/UpdateDecoderConfiguration'
+
+async function fillValidConfig(page: Page) {
+  await page.getByLabel('External trigger').fill('1')
+  await page.getByLabel('Trigger code 1').fill('100')
+  await page.getByLabel('Trigger code 2').fill('200')
+  await page.getByLabel('Database host').fill('localhost')
+  await page.getByLabel('Database user').fill('test_user')
+  await page.getByLabel('Database password').fill('test_pass')
+  await page.getByLabel('Database name').fill('test_db')
+}
 
 test.describe('Decoder Configuration Form', () => {
   test.beforeEach(async ({ page, mockApi }) => {
     await page.goto('/daq/detector')
-    await page.waitForLoadState('networkidle')
+    await page.getByRole('tab', {name: 'Decoder'}).click()
+    await expect(page.getByRole('heading', {name: 'Decoder configuration'})).toBeVisible()
   })
 
   test('should display decoder configuration form', async ({ page }) => {
-    // Skip if the decoder configuration page doesn't exist
-    const pageContent = await page.textContent('body')
-    if (!pageContent?.includes('Decoder') && !pageContent?.includes('detector')) {
-      test.skip(true, 'Decoder configuration page not available')
-    }
-
-    // Check for form title - make it more flexible
-    const decoderHeading = page.locator('h2, h3, h4').filter({ hasText: /decoder.*configuration/i })
-    if (await decoderHeading.count() > 0) {
-      await expect(decoderHeading.first()).toBeVisible()
-    }
-
-    // Check for Update button
-    const updateButton = page.locator('button').filter({ hasText: /update/i })
-    if (await updateButton.count() > 0) {
-      await expect(updateButton.first()).toBeVisible()
-    }
+    await expect(page.getByTestId('decoder-submit-button')).toBeVisible()
+    await expect(page.getByLabel('External trigger')).toHaveValue('0')
   })
 
   test('should validate empty required fields', async ({ page }) => {
-    // Skip if decoder form not available
-    const externalTrigger = page.locator('input[id*="decoder-external-trigger"]')
-    if (await externalTrigger.count() === 0) {
-      test.skip(true, 'Decoder form not available')
+    await page.getByLabel('Database host').fill('')
+    await page.getByTestId('decoder-submit-button').click()
+    for (const field of ['host', 'user', 'password', 'name']) {
+      await expect(page.getByText('Database ' + field + ' is mandatory', {exact: true})).toBeVisible()
     }
-
-    // Clear all required fields
-    await page.fill('input[id*="decoder-external-trigger"]', '')
-    await page.fill('input[id*="decoder-trigger-code-1"]', '')
-    await page.fill('input[id*="decoder-trigger-code-2"]', '')
-    await page.fill('input[id*="decoder-db-host"]', '')
-    await page.fill('input[id*="decoder-db-user"]', '')
-    await page.fill('input[id*="decoder-db-password"]', '')
-    await page.fill('input[id*="decoder-db-name"]', '')
-    
-    // Click update button
-    await page.click('button:has-text("Update")')
-    
-    // Check for validation errors
-    await expect(page.locator('.text-red-600')).toHaveCount({ min: 1 })
   })
 
-  test('should validate trigger code range - negative values', async ({ page }) => {
-    // Skip if decoder form not available
-    const triggerCode = page.locator('input[id*="decoder-trigger-code-1"]')
-    if (await triggerCode.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    // Set negative value
-    await page.fill('input[id*="decoder-trigger-code-1"]', '-1')
-    
-    // Click update button
-    await page.click('button:has-text("Update")')
-    
-    // Check for validation error message
-    await expect(page.locator('text=/trigger code must be positive/i')).toBeVisible()
+  test('should validate trigger code range', async ({ page }) => {
+    await page.getByLabel('Trigger code 1').fill('-1')
+    await page.getByTestId('decoder-submit-button').click()
+    await expect(page.getByText('The trigger code must be positive')).toBeVisible()
   })
 
-  test('should validate external trigger range - negative values', async ({ page }) => {
-    // Skip if decoder form not available
-    const externalTrigger = page.locator('input[id*="decoder-external-trigger"]')
-    if (await externalTrigger.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    // Set negative value
-    await page.fill('input[id*="decoder-external-trigger"]', '-1')
-    
-    // Click update button
-    await page.click('button:has-text("Update")')
-    
-    // Check for validation error message
-    await expect(page.locator('text=/channel number must be positive/i')).toBeVisible()
+  test('should validate external trigger range', async ({ page }) => {
+    await page.getByLabel('External trigger').fill('-1')
+    await page.getByTestId('decoder-submit-button').click()
+    await expect(page.getByText('The channel number must be positive')).toBeVisible()
   })
 
-  test('should successfully submit valid decoder configuration', async ({ page }) => {
-    // Skip if decoder form not available
-    const externalTrigger = page.locator('input[id*="decoder-external-trigger"]')
-    if (await externalTrigger.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    // Fill all required fields with valid data
-    await page.fill('input[id*="decoder-external-trigger"]', '1')
-    await page.fill('input[id*="decoder-trigger-code-1"]', '100')
-    await page.fill('input[id*="decoder-trigger-code-2"]', '200')
-    await page.fill('input[id*="decoder-db-host"]', 'localhost')
-    await page.fill('input[id*="decoder-db-user"]', 'test_user')
-    await page.fill('input[id*="decoder-db-password"]', 'test_pass')
-    await page.fill('input[id*="decoder-db-name"]', 'test_db')
-    await page.selectOption('select[id*="decoder-blosc-algorithm"]', 'lz4')
-    await page.fill('input[id*="decoder-compression-level"]', '5')
-    await page.selectOption('select[id*="decoder-bit-shuffle"]', 'bit-shuffle')
-    
-    // Mock API response
-    await page.route('**/decoder', async route => {
-      await route.fulfill({
-        status: 200,
-        body: JSON.stringify({ success: true })
-      })
+  test('should submit valid decoder configuration', async ({ page }) => {
+    await fillValidConfig(page)
+    const submitted = page.waitForRequest(update)
+    await page.getByTestId('decoder-submit-button').click()
+    expect((await submitted).postDataJSON().configuration).toMatchObject({
+      extTrigger: 1, trgCode1: 100, trgCode2: 200, dbName: 'test_db',
     })
-    
-    // Submit form
-    await page.click('button:has-text("Update")')
-    
-    // Check for success message or no error messages
-    await expect(page.locator('.text-red-600')).toHaveCount(0)
+    await expect(page.getByTestId('alert-success')).toContainText('Updated successfully')
   })
 
   test('should handle form submission error', async ({ page }) => {
-    // Skip if decoder form not available
-    const externalTrigger = page.locator('input[id*="decoder-external-trigger"]')
-    if (await externalTrigger.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    // Fill valid data
-    await page.fill('input[id*="decoder-external-trigger"]', '1')
-    await page.fill('input[id*="decoder-trigger-code-1"]', '100')
-    await page.fill('input[id*="decoder-trigger-code-2"]', '200')
-    await page.fill('input[id*="decoder-db-host"]', 'localhost')
-    await page.fill('input[id*="decoder-db-user"]', 'test_user')
-    await page.fill('input[id*="decoder-db-password"]', 'test_pass')
-    await page.fill('input[id*="decoder-db-name"]', 'test_db')
-    
-    // Mock API error
-    await page.route('**/decoder', async route => {
-      await route.fulfill({
-        status: 500,
-        body: JSON.stringify({ error: 'Server error' })
-      })
-    })
-    
-    // Submit form
-    await page.click('button:has-text("Update")')
-    
-    // Check for error display
-    await expect(page.locator('text=/error/i')).toBeVisible()
+    await page.route(update, route =>
+      route.fulfill({status: 503, json: {code: 'unavailable', message: 'Save failed'}}))
+    await fillValidConfig(page)
+    await page.getByTestId('decoder-submit-button').click()
+    await expect(page.getByTestId('alert-error').filter({hasText: 'Save failed'})).toBeVisible()
   })
 
   test('should toggle checkboxes correctly', async ({ page }) => {
-    // Find and toggle read_pmts checkbox
-    const readPmtsCheckbox = page.locator('input[id*="decoder-read-pmts"]')
-    if (await readPmtsCheckbox.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    const initialState = await readPmtsCheckbox.isChecked()
-    
-    await readPmtsCheckbox.click()
-    await expect(readPmtsCheckbox).toBeChecked({ checked: !initialState })
+    const readPmts = page.getByLabel('Read PMTs')
+    await readPmts.check()
+    await expect(readPmts).toBeChecked()
+    await readPmts.uncheck()
+    await expect(readPmts).not.toBeChecked()
   })
 
   test('should update compression settings', async ({ page }) => {
-    // Skip if decoder form not available
-    const bloscAlgorithm = page.locator('select[id*="decoder-blosc-algorithm"]')
-    if (await bloscAlgorithm.count() === 0) {
-      test.skip(true, 'Decoder form not available')
-    }
-
-    // Select compression algorithm
-    await page.selectOption('select[id*="decoder-blosc-algorithm"]', 'lz4')
-    await expect(page.locator('select[id*="decoder-blosc-algorithm"]')).toHaveValue('lz4')
-    
-    // Set compression level
-    await page.fill('input[id*="decoder-compression-level"]', '7')
-    await expect(page.locator('input[id*="decoder-compression-level"]')).toHaveValue('7')
-    
-    // Select bit shuffle
-    await page.selectOption('select[id*="decoder-bit-shuffle"]', 'byte-shuffle')
-    await expect(page.locator('select[id*="decoder-bit-shuffle"]')).toHaveValue('byte-shuffle')
+    await fillValidConfig(page)
+    await page.locator('#decoder-blosc-algorithm').selectOption('zstd')
+    await page.locator('#decoder-compression-level').fill('7')
+    await page.locator('#decoder-bit-shuffle').selectOption('byte-shuffle')
+    const submitted = page.waitForRequest(update)
+    await page.getByTestId('decoder-submit-button').click()
+    expect((await submitted).postDataJSON().configuration).toMatchObject({
+      bloscAlgorithm: 'zstd', compressionLevel: 7, bitShuffle: 'byte-shuffle',
+    })
+    await expect(page.getByTestId('alert-success')).toContainText('Updated successfully')
   })
 })

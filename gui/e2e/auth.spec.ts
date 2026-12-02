@@ -1,28 +1,44 @@
 import { test, expect, type Page } from '@playwright/test'
 
-test('discovers authentication, rotates the session on reload and gates direct routes', async ({page}) => {
-  let login = '', refreshes = 0
-  const roles: Record<string,string[]> = {reader:['read'], operator:['read','run_control'], manager:['read','configuration'], admin:['read','user_admin']}
-  const session = () => ({accessToken:'access-' + refreshes,refreshToken:'refresh-' + refreshes,expiresIn:900,user:{username:login,roles:roles[login]}})
-  await page.route('**/apiService.Auth/*', async route => {
-    const method = route.request().url().split('/').pop()
-    const body = route.request().postDataJSON()
-    if (method === 'GetAuthStatus') return route.fulfill({json:{enabled:true}})
-    if (method === 'Login') {login=body.username;return route.fulfill({json:session()})}
-    if (method === 'Refresh') {expect(body.refreshToken).toBe('refresh-' + refreshes);refreshes++;return route.fulfill({json:session()})}
-    if (method === 'GetIdentity') return route.fulfill({json:session().user})
-    return route.fulfill({json:{}})
-  })
-  await page.route('**/apiService.DuckAPI/*', route => {
-    expect(route.request().headers().authorization).toBe('Bearer access-' + refreshes)
-    return route.fulfill({json:{}})
-  })
-  await page.route('**/apiService.RunLifecycleV2/*', route => route.fulfill({json:{phase:'idle',revision:'server',actions:['start','restart']}}))
-  await page.goto('/daq/')
-  for (const [name, permissions] of Object.entries(roles)) {
-    await page.getByLabel('Username',{exact:true}).fill(name)
-    await page.getByLabel('Password',{exact:true}).fill('test-password')
-    await page.getByRole('button',{name:'Sign in',exact:true}).click()
+const roles = {
+  reader: ['read'],
+  operator: ['read', 'run_control'],
+  manager: ['read', 'configuration'],
+  admin: ['read', 'user_admin'],
+}
+
+for (const [name, permissions] of Object.entries(roles)) {
+  test(`authenticates, gates routes and signs out as ${name}`, async ({page, context}) => {
+    let refreshes = 0
+    const user = {username: name, roles: permissions}
+    const session = () => ({accessToken: 'access-' + refreshes, refreshToken: 'refresh-' + refreshes, expiresIn: 900, user})
+    await context.route('**/apiService.Auth/*', route => {
+      const body = route.request().postDataJSON()
+      switch (route.request().url().split('/').pop()) {
+        case 'GetAuthStatus': return route.fulfill({json: {enabled: true}})
+        case 'Login':
+          expect(body.username).toBe(name)
+          return route.fulfill({json: session()})
+        case 'Refresh':
+          expect(body.refreshToken).toBe(session().refreshToken)
+          refreshes++
+          return route.fulfill({json: session()})
+        case 'GetIdentity': return route.fulfill({json: user})
+        case 'Logout':
+          expect(body.refreshToken).toBe(session().refreshToken)
+          return route.fulfill({json: {}})
+        default: throw new Error('Unexpected auth request ' + route.request().url())
+      }
+    })
+    await context.route('**/apiService.DuckAPI/*', route => {
+      expect(route.request().headers().authorization).toBe('Bearer ' + session().accessToken)
+      return route.fulfill({json: {}})
+    })
+    await context.route('**/apiService.RunLifecycleV2/*', route =>
+      route.fulfill({json: {phase: 'idle', revision: 'server', actions: ['start', 'restart']}}))
+    await context.routeWebSocket('**/connection/websocket', () => {})
+    await page.goto('/daq/')
+    await signIn(page, name)
     await expect(page.getByRole('link',{name:'Data taking'})).toBeVisible()
     await expect(page.getByTestId('start-run-button')).toHaveCount(permissions.includes('run_control') ? 1 : 0)
     const restart = page.getByTestId('restart-services-button')
@@ -42,10 +58,12 @@ test('discovers authentication, rotates the session on reload and gates direct r
       await page.getByRole('link',{name:'Go to data taking'}).click()
       expect(refreshes).toBeGreaterThan(0)
     }
-    await page.getByRole('button',{name:'Sign out ('+name+')'}).click()
+    const revoked = page.waitForResponse('**/apiService.Auth/Logout')
+    await page.getByRole('button', {name: 'Sign out (' + name + ')'}).click()
+    expect((await revoked).ok()).toBe(true)
     await expect(page.getByRole('heading',{name:'Sign in to DUCK'})).toBeVisible()
-  }
-})
+  })
+}
 
 async function signIn(page: Page, name: string) {
   await page.getByLabel('Username', {exact: true}).fill(name)
