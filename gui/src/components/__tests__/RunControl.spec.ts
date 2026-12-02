@@ -41,14 +41,12 @@ describe('RunControl Component', () => {
       expect(wrapper.find('h2').text()).toBe('Run control')
       expect(wrapper.find('button[data-testid="start-run-button"]').exists()).toBe(true)
       expect(wrapper.find('button[data-testid="stop-run-button"]').exists()).toBe(true)
-      expect(wrapper.find('button[data-testid="force-stop-button"]').exists()).toBe(true)
       expect(wrapper.find('button[data-testid="restart-services-button"]').exists()).toBe(true)
     })
 
     it('should have proper button labels', () => {
       expect(wrapper.find('button[data-testid="start-run-button"]').text()).toBe('Start run')
       expect(wrapper.find('button[data-testid="stop-run-button"]').text()).toBe('Stop run')
-      expect(wrapper.find('button[data-testid="force-stop-button"]').text()).toBe('Force stop')
       expect(wrapper.find('button[data-testid="restart-services-button"]').text()).toBe('Restart services')
     })
   })
@@ -75,17 +73,6 @@ describe('RunControl Component', () => {
       await flushPromises()
 
       expect(mockLifecycle.stopRunInstance).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:"original-instance"})
-    })
-
-    it('should call force stop API when force stop button clicked', async () => {
-      vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.forceStopRun.mockResolvedValue(createMockConnectRPCResponse({}))
-
-      const forceStopButton = wrapper.find('button[data-testid="force-stop-button"]')
-      await forceStopButton.trigger('click')
-      await flushPromises()
-
-      expect(mockDuckApiClient.forceStopRun).toHaveBeenCalledWith({})
     })
 
     it('should call restart services API when restart button clicked', async () => {
@@ -148,7 +135,6 @@ describe('RunControl Component', () => {
     await wrapper.get('[data-testid="stop-run-button"]').trigger('click')
     await flushPromises()
     expect(mockLifecycle.stopRunInstance).toHaveBeenCalledTimes(1)
-    expect(mockDuckApiClient.stopRun).not.toHaveBeenCalled()
   })
 
   describe('control toggle', () => {
@@ -176,16 +162,14 @@ describe('RunControl Component', () => {
   describe('button states', () => {
     it('should have data-test-id attributes on all buttons', () => {
       const buttons = wrapper.findAll('button')
-      expect(buttons).toHaveLength(4)
+      expect(buttons).toHaveLength(3)
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
-      const forceStopButton = wrapper.find('button[data-testid="force-stop-button"]')
       const restartButton = wrapper.find('button[data-testid="restart-services-button"]')
 
       expect(startButton.exists()).toBe(true)
       expect(stopButton.exists()).toBe(true)
-      expect(forceStopButton.exists()).toBe(true)
       expect(restartButton.exists()).toBe(true)
     })
   })
@@ -205,7 +189,7 @@ describe('RunControl Component', () => {
 
       expect(buttonLabels).toContain('Start run')
       expect(buttonLabels).toContain('Stop run')
-      expect(buttonLabels).toContain('Force stop')
+      expect(buttonLabels).not.toContain('Force stop')
       expect(buttonLabels).toContain('Restart services')
     })
   })

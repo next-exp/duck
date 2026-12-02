@@ -41,9 +41,6 @@ const mockDuckApiClient = {
   setLDC: vi.fn(() => Promise.resolve({})),
   setGDC: vi.fn(() => Promise.resolve({})),
   setEquipment: vi.fn(() => Promise.resolve({})),
-  startRun: vi.fn(() => Promise.resolve({})),
-  stopRun: vi.fn(() => Promise.resolve({})),
-  forceStopRun: vi.fn(() => Promise.resolve({})),
   restartServices: vi.fn(() => Promise.resolve({})),
   checkDisabled: vi.fn(() => Promise.resolve({ gdcs: [], ldcs: [], equipments: [], writing: [] })),
   // Add other methods as needed based on the actual API

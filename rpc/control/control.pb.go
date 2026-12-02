@@ -220,10 +220,14 @@ const file_control_proto_rawDesc = "" +
 	"\x06events\x18\x01 \x01(\x03R\x06events\x12\x14\n" +
 	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\x12\x16\n" +
 	"\x06errors\x18\x03 \x01(\x03R\x06errors2\xd5\x02\n" +
+	"\x10SimulatorControl\x129\n" +
+	"\x05Start\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x128\n" +
+	"\x04Stop\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x12<\n" +
+	"\bGetState\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x12?\n" +
+	"\vPingDevices\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.PingReply\"\x00\x12M\n" +
+	"\x10GetRunStatistics\x12\x17.rpcControl.DuckRequest\x1a\x1e.rpcControl.RunStatisticsReply\"\x002\xda\x01\n" +
 	"\n" +
 	"RunControl\x12<\n" +
-	"\bStartRun\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x12;\n" +
-	"\aStopRun\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x12<\n" +
 	"\bGetState\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.DuckReply\"\x00\x12?\n" +
 	"\vPingDevices\x12\x17.rpcControl.DuckRequest\x1a\x15.rpcControl.PingReply\"\x00\x12M\n" +
 	"\x10GetRunStatistics\x12\x17.rpcControl.DuckRequest\x1a\x1e.rpcControl.RunStatisticsReply\"\x00B-Z+github.com/jmbenlloch/next_duck/rpc/controlb\x06proto3"
@@ -248,18 +252,24 @@ var file_control_proto_goTypes = []any{
 	(*RunStatisticsReply)(nil), // 3: rpcControl.RunStatisticsReply
 }
 var file_control_proto_depIdxs = []int32{
-	0, // 0: rpcControl.RunControl.StartRun:input_type -> rpcControl.DuckRequest
-	0, // 1: rpcControl.RunControl.StopRun:input_type -> rpcControl.DuckRequest
-	0, // 2: rpcControl.RunControl.GetState:input_type -> rpcControl.DuckRequest
-	0, // 3: rpcControl.RunControl.PingDevices:input_type -> rpcControl.DuckRequest
-	0, // 4: rpcControl.RunControl.GetRunStatistics:input_type -> rpcControl.DuckRequest
-	1, // 5: rpcControl.RunControl.StartRun:output_type -> rpcControl.DuckReply
-	1, // 6: rpcControl.RunControl.StopRun:output_type -> rpcControl.DuckReply
-	1, // 7: rpcControl.RunControl.GetState:output_type -> rpcControl.DuckReply
-	2, // 8: rpcControl.RunControl.PingDevices:output_type -> rpcControl.PingReply
-	3, // 9: rpcControl.RunControl.GetRunStatistics:output_type -> rpcControl.RunStatisticsReply
-	5, // [5:10] is the sub-list for method output_type
-	0, // [0:5] is the sub-list for method input_type
+	0, // 0: rpcControl.SimulatorControl.Start:input_type -> rpcControl.DuckRequest
+	0, // 1: rpcControl.SimulatorControl.Stop:input_type -> rpcControl.DuckRequest
+	0, // 2: rpcControl.SimulatorControl.GetState:input_type -> rpcControl.DuckRequest
+	0, // 3: rpcControl.SimulatorControl.PingDevices:input_type -> rpcControl.DuckRequest
+	0, // 4: rpcControl.SimulatorControl.GetRunStatistics:input_type -> rpcControl.DuckRequest
+	0, // 5: rpcControl.RunControl.GetState:input_type -> rpcControl.DuckRequest
+	0, // 6: rpcControl.RunControl.PingDevices:input_type -> rpcControl.DuckRequest
+	0, // 7: rpcControl.RunControl.GetRunStatistics:input_type -> rpcControl.DuckRequest
+	1, // 8: rpcControl.SimulatorControl.Start:output_type -> rpcControl.DuckReply
+	1, // 9: rpcControl.SimulatorControl.Stop:output_type -> rpcControl.DuckReply
+	1, // 10: rpcControl.SimulatorControl.GetState:output_type -> rpcControl.DuckReply
+	2, // 11: rpcControl.SimulatorControl.PingDevices:output_type -> rpcControl.PingReply
+	3, // 12: rpcControl.SimulatorControl.GetRunStatistics:output_type -> rpcControl.RunStatisticsReply
+	1, // 13: rpcControl.RunControl.GetState:output_type -> rpcControl.DuckReply
+	2, // 14: rpcControl.RunControl.PingDevices:output_type -> rpcControl.PingReply
+	3, // 15: rpcControl.RunControl.GetRunStatistics:output_type -> rpcControl.RunStatisticsReply
+	8, // [8:16] is the sub-list for method output_type
+	0, // [0:8] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -278,7 +288,7 @@ func file_control_proto_init() {
 			NumEnums:      0,
 			NumMessages:   4,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_control_proto_goTypes,
 		DependencyIndexes: file_control_proto_depIdxs,

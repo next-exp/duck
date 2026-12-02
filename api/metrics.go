@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"github.com/jmbenlloch/next_duck/pkg/database"
+	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 // apiMetrics reads run state on each scrape so it remains correct after an API restart.
 type apiMetrics struct {
 	queries         database.Querier
-	transition      *RunTransition
 	lifecycle       *DuckAPIServer
 	active          *prometheus.Desc
 	runNumber       *prometheus.Desc
@@ -19,10 +19,10 @@ type apiMetrics struct {
 	transitionState *prometheus.Desc
 }
 
-func newAPIMetrics(queries database.Querier, transition *RunTransition) *apiMetrics {
+func newAPIMetrics(queries database.Querier, lifecycle *DuckAPIServer) *apiMetrics {
 	return &apiMetrics{
 		queries:         queries,
-		transition:      transition,
+		lifecycle:       lifecycle,
 		active:          prometheus.NewDesc("duck_api_run_active", "Whether the latest run has started and has not stopped (1=yes, 0=no).", nil, nil),
 		runNumber:       prometheus.NewDesc("duck_api_run_number", "Latest run number in the database.", nil, nil),
 		readSuccess:     prometheus.NewDesc("duck_api_run_state_read_success", "Whether the latest run state was read successfully from the database (1=yes, 0=no).", nil, nil),
@@ -52,14 +52,13 @@ func (m *apiMetrics) Collect(ch chan<- prometheus.Metric) {
 		}
 		ch <- prometheus.MustNewConstMetric(m.active, prometheus.GaugeValue, active)
 	}
-	state, _ := m.transition.Status()
-	status := stateString(state)
+	status := "idle"
 	if m.lifecycle != nil {
 		snapshot, err := m.lifecycle.snapshot(ctx)
 		if err != nil {
 			status = "error"
 		} else {
-			status, _ = legacyPhase(snapshot)
+			status = transitionMetricState(snapshot)
 		}
 	}
 	for _, name := range []string{"idle", "starting", "stopping", "error"} {
@@ -69,4 +68,18 @@ func (m *apiMetrics) Collect(ch chan<- prometheus.Metric) {
 		}
 		ch <- prometheus.MustNewConstMetric(m.transitionState, prometheus.GaugeValue, value, name)
 	}
+}
+
+func transitionMetricState(snap *pb.ControlSnapshot) string {
+	phase := "idle"
+	switch snap.Phase {
+	case "preparing":
+		phase = "starting"
+	case "aborting", "stopping", "failing":
+		phase = "stopping"
+	}
+	if snap.LatestOperation != nil && snap.LatestOperation.Outcome == "failed" {
+		phase = "error"
+	}
+	return phase
 }

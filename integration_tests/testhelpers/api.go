@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	duck "github.com/jmbenlloch/next_duck/pkg"
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	pbconnect "github.com/jmbenlloch/next_duck/rpc/api/apiconnect"
@@ -27,6 +28,8 @@ type TestAPI struct {
 	port           int
 	cancel         context.CancelFunc
 	rpcClient      pbconnect.DuckAPIClient
+	lifecycle      pbconnect.RunLifecycleV2Client
+	instance       string
 	t              *testing.T
 }
 
@@ -153,68 +156,52 @@ func (a *TestAPI) ConnectRPC() {
 	)
 
 	a.rpcClient = client
+	a.lifecycle = pbconnect.NewRunLifecycleV2Client(http.DefaultClient, target)
 	a.t.Logf("Connected to API ConnectRPC server at %s", target)
 }
 
 func (a *TestAPI) StartRun(ctx context.Context) error {
-	if a.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	resp, err := a.rpcClient.StartRun(ctx, connect.NewRequest(&pb.StartRunRequest{}))
+	idle, err := a.lifecycle.GetRunControlState(ctx, connect.NewRequest(&pb.StateQuery{}))
 	if err != nil {
-		return fmt.Errorf("StartRun failed: %w", err)
+		return err
 	}
-
-	a.t.Logf("API StartRun response: success=%v, message=%s", resp.Msg.Success, resp.Msg.Message)
-	return nil
+	prepared, err := a.lifecycle.PrepareRun(ctx, connect.NewRequest(&pb.PrepareRequest{RequestId: uuid.NewString(), ExpectedIdleRevision: idle.Msg.Revision}))
+	if err != nil {
+		return err
+	}
+	a.instance = prepared.Msg.RunInstanceId
+	return a.WaitForRunPhase(ctx, "ready")
 }
 
 func (a *TestAPI) StopRun(ctx context.Context) error {
-	if a.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	resp, err := a.rpcClient.StopRun(ctx, connect.NewRequest(&pb.StopRunRequest{}))
+	_, err := a.lifecycle.StopRunInstance(ctx, connect.NewRequest(&pb.TargetRequest{RequestId: uuid.NewString(), ExpectedRunInstanceId: a.instance}))
 	if err != nil {
-		return fmt.Errorf("StopRun failed: %w", err)
+		return err
 	}
-
-	a.t.Logf("API StopRun response: success=%v, message=%s", resp.Msg.Success, resp.Msg.Message)
-
-	return a.waitForTransitionIdle(ctx, 30*time.Second)
+	return a.WaitForRunPhase(ctx, "stopped")
 }
 
-func (a *TestAPI) waitForTransitionIdle(ctx context.Context, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		pollCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
-		statusResp, err := a.rpcClient.GetRunTransitionStatus(pollCtx, connect.NewRequest(&pb.GetRunTransitionStatusRequest{}))
-		cancel()
+func (a *TestAPI) WaitForRunPhase(ctx context.Context, phase string) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	for {
+		run, err := a.lifecycle.GetRunInstance(ctx, connect.NewRequest(&pb.InstanceQuery{RunInstanceId: a.instance}))
 		if err != nil {
-			return fmt.Errorf("GetRunTransitionStatus failed: %w", err)
+			return err
 		}
-		state := statusResp.Msg.State
-		if state == "idle" || state == "error" {
+		if run.Msg.Phase == phase {
 			return nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		switch run.Msg.Phase {
+		case "stopped", "aborted", "failed":
+			return fmt.Errorf("run reached %s waiting for %s: %s", run.Msg.Phase, phase, run.Msg.Detail)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
-	return fmt.Errorf("transition did not complete within timeout")
-}
-
-func (a *TestAPI) ForceStopRun(ctx context.Context) error {
-	if a.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	resp, err := a.rpcClient.ForceStopRun(ctx, connect.NewRequest(&pb.ForceStopRunRequest{}))
-	if err != nil {
-		return fmt.Errorf("ForceStopRun failed: %w", err)
-	}
-
-	a.t.Logf("API ForceStopRun response: success=%v, message=%s", resp.Msg.Success, resp.Msg.Message)
-	return nil
 }
 
 func (a *TestAPI) GetProcessStates(ctx context.Context) error {

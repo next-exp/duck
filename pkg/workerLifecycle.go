@@ -14,7 +14,7 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/control"
 )
 
-// WorkerLifecycle serializes mutations, including the legacy worker RPCs. The
+// WorkerLifecycle serializes preparation and release. The
 // idle slot is single use and process-local, so reboot invalidates old commands.
 type WorkerLifecycle struct {
 	mu             sync.Mutex
@@ -179,13 +179,4 @@ func (w *WorkerLifecycle) Release(_ context.Context, r *connect.Request[pb.Worke
 	o = w.observe()
 	o.State = "STOPPING"
 	return connect.NewResponse(o), nil
-}
-func (w *WorkerLifecycle) Legacy(action func() error) error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.attempt != nil {
-		return mismatch()
-	}
-	w.slot = uuid.NewString()
-	return action()
 }

@@ -74,36 +74,6 @@ func TestShouldReportConnectError(t *testing.T) {
 	}
 }
 
-func TestRecoverToErrorWithHubCapturesPanic(t *testing.T) {
-	transport := &sentry.MockTransport{}
-	client, err := sentry.NewClient(sentry.ClientOptions{
-		Dsn:       "https://public@example.com/1",
-		Transport: transport,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	hub := sentry.NewHub(client, sentry.NewScope())
-	runTransition := &RunTransition{}
-
-	func() {
-		defer recoverToErrorWithHub(runTransition, hub, "start-run")
-		panic("boom")
-	}()
-
-	state, message := runTransition.Status()
-	if state != TransitionError || message != "panic: boom" {
-		t.Fatalf("transition status = (%v, %q), want (%v, %q)", state, message, TransitionError, "panic: boom")
-	}
-	events := transport.Events()
-	if len(events) != 1 {
-		t.Fatalf("captured %d events, want 1", len(events))
-	}
-	if got := events[0].Tags["operation"]; got != "start-run" {
-		t.Errorf("operation tag = %q, want start-run", got)
-	}
-}
-
 func TestRecoverBackgroundPanicCapturesPanic(t *testing.T) {
 	transport := &sentry.MockTransport{}
 	client, err := sentry.NewClient(sentry.ClientOptions{

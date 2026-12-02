@@ -152,17 +152,8 @@ export const test = base.extend<{
       await fulfillJson(route, { token: 'mock-token' })
     })
 
-    await page.route('**/apiService.DuckAPI/StartRun', async route => {
-      await fulfillJson(route, {})
-    })
-
-    await page.route('**/apiService.DuckAPI/StopRun', async route => {
-      await fulfillJson(route, {})
-    })
-
-    await page.route('**/apiService.DuckAPI/ForceStopRun', async route => {
-      await fulfillJson(route, {})
-    })
+    await page.route('**/apiService.RunLifecycleV2/GetRunControlState', route =>
+      fulfillJson(route, { revision: 'idle-revision', phase: 'idle', actions: ['start'] }))
 
     await page.route('**/apiService.DuckAPI/RestartServices', async route => {
       await fulfillJson(route, {})

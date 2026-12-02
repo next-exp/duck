@@ -25,7 +25,7 @@ var (
 	dataSource DataSource // Can be *Replayer or *Generator
 )
 
-// server implements the RunControl service
+// server implements the SimulatorControl service
 type server struct {
 	rateProfile        string
 	mode               string // "replay" or "generate"
@@ -39,7 +39,7 @@ type server struct {
 	errorInjectionRate float64
 }
 
-func (s *server) StartRun(ctx context.Context, req *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
+func (s *server) Start(ctx context.Context, req *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
 	if state != duck.INITIALIZED {
 		return connect.NewResponse(&pb.DuckReply{Message: "Already running"}), nil
 	}
@@ -129,7 +129,7 @@ func (s *server) StartRun(ctx context.Context, req *connect.Request[pb.DuckReque
 	return connect.NewResponse(&pb.DuckReply{Message: fmt.Sprintf("Started %s", s.mode)}), nil
 }
 
-func (s *server) StopRun(ctx context.Context, req *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
+func (s *server) Stop(ctx context.Context, req *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
 	if state == duck.INITIALIZED {
 		return connect.NewResponse(&pb.DuckReply{Message: "Not running"}), nil
 	}
@@ -280,7 +280,7 @@ func main() {
 
 	// Create ConnectRPC handler
 	mux := http.NewServeMux()
-	path, handler := pbconnect.NewRunControlHandler(&server{
+	path, handler := pbconnect.NewSimulatorControlHandler(&server{
 		mode:               *mode,
 		rateProfile:        *rateProfile,
 		equipmentID:        *equipmentID,

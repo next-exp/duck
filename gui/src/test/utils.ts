@@ -87,8 +87,6 @@ export type MockedConnectRPCClient = {
   setLDC: ReturnType<typeof vi.fn>
   setGDC: ReturnType<typeof vi.fn>
   setEquipment: ReturnType<typeof vi.fn>
-  startRun: ReturnType<typeof vi.fn>
-  stopRun: ReturnType<typeof vi.fn>
 }
 
 export async function getMockedConnectRPCClient(): Promise<MockedConnectRPCClient> {

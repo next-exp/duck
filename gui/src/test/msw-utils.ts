@@ -123,25 +123,6 @@ export const mockApiResponse = {
 
   // Run control mocks
   runControl: {
-    startRun: (runNumber: number) =>
-      overrideHandler('post', 'http://localhost:1323/start', () => HttpResponse.json({
-        success: true,
-        runNumber,
-        message: 'Run started successfully'
-      })),
-
-    stopRun: () =>
-      overrideHandler('post', 'http://localhost:1323/stop', () => HttpResponse.json({
-        success: true,
-        message: 'Run stopped successfully'
-      })),
-
-    forceStopRun: () =>
-      overrideHandler('post', 'http://localhost:1323/force-stop', () => HttpResponse.json({
-        success: true,
-        message: 'Run force stopped successfully'
-      })),
-
     restartServices: () =>
       overrideHandler('post', 'http://localhost:1323/restart-services', () => HttpResponse.json({
         success: true,
@@ -151,8 +132,6 @@ export const mockApiResponse = {
     getRunNumber: (runNumber: number) =>
       overrideHandler('get', 'http://localhost:1323/run_number', () => HttpResponse.json({ runNumber })),
 
-    startRunError: () =>
-      overrideHandler('post', 'http://localhost:1323/start', createErrorHandler(500, 'Failed to start run'))
   },
 
   // Statistics mocks

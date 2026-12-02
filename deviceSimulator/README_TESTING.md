@@ -54,7 +54,7 @@ export DB_NAME="duck"
 ./deviceSimulator -id 999 -config config.yml
 
 # In another terminal, trigger the run:
-curl -X POST http://localhost:50000/daq.RunControl/StartRun \
+curl -X POST http://localhost:50000/rpcControl.SimulatorControl/Start \
   -H "Content-Type: application/json" \
   -d '{}'
 ```

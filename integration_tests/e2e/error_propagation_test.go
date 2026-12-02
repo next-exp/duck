@@ -141,9 +141,9 @@ func TestE2E_ErrorPropagation_Centrifuge(t *testing.T) {
 	assert.True(t, errMsg.StopProcesses, "Error message should have StopProcesses=true")
 	assert.Contains(t, errMsg.Value, "Packet mismatch", "Error should indicate sequence mismatch")
 
-	t.Log("Waiting for all processes to stop via API forceStop...")
+	t.Log("Waiting for failure cleanup...")
 
-	time.Sleep(5 * time.Second)
+	require.NoError(t, api.WaitForRunPhase(ctx, "failed"))
 
 	assert.NoError(t, ldc1.WaitForState("INITIALIZED", 15*time.Second), "LDC1 should return to INITIALIZED")
 	assert.NoError(t, ldc2.WaitForState("INITIALIZED", 15*time.Second), "LDC2 should return to INITIALIZED")
@@ -152,8 +152,10 @@ func TestE2E_ErrorPropagation_Centrifuge(t *testing.T) {
 
 	t.Log("All processes stopped successfully after error propagation")
 
-	t.Log("Verifying run metadata in database (forceStop should set timestamps but NOT store statistics)...")
-	testhelpers.VerifyRunTimestampsSetWithoutStats(t, int(runNumber))
+	stats := testhelpers.GetRunStatistics(t, int(runNumber))
+	testhelpers.VerifyRunTimestamps(t, stats.Run)
+	require.Contains(t, stats.LDCStats, 1)
+	require.Positive(t, stats.LDCStats[1].Errors)
 
 	t.Log("Successfully completed Centrifuge error propagation test")
 }

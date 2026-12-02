@@ -45,7 +45,6 @@ func TestWorkerFencesDelayedCommandsAndReboot(t *testing.T) {
 	_, err = w.Release(ctx, a)
 	require.NoError(t, err)
 	require.Equal(t, 1, stops)
-	require.Error(t, w.Legacy(func() error { t.Fatal("unconditional command reached owned run"); return nil }))
 	state = INITIALIZED
 	w = makeWorker()
 	_, err = w.Prepare(ctx, b)

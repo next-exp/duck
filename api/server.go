@@ -51,7 +51,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func shouldForceStopFromMessage(message *duck.Message, localHost string) bool {
+func isWorkerFailureMessage(message *duck.Message, localHost string) bool {
 	if message == nil {
 		return false
 	}
@@ -59,7 +59,7 @@ func shouldForceStopFromMessage(message *duck.Message, localHost string) bool {
 		return false
 	}
 	// The API subscribes to the global error stream. Ignore its own error
-	// publications to avoid recursive force-stop loops from local control errors.
+	// publications to avoid recursive failure notifications from local control errors.
 	return message.Host != localHost
 }
 
@@ -103,7 +103,7 @@ func main() {
 		if *printMessages {
 			log.Printf("Message: %s", message)
 		}
-		if shouldForceStopFromMessage(message, "api") {
+		if isWorkerFailureMessage(message, "api") {
 			log.Printf(
 				"worker failure reported by message host=%s type=%s stop_processes=%t value=%q run=%d",
 				message.Host,
@@ -163,8 +163,7 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 	metricsRegistry := prometheus.NewRegistry()
-	metrics := newAPIMetrics(apiServer.queries, &apiServer.runTransition)
-	metrics.lifecycle = apiServer
+	metrics := newAPIMetrics(apiServer.queries, apiServer)
 	metricsRegistry.MustRegister(metrics)
 	mux.Handle("/metrics", promhttp.HandlerFor(metricsRegistry, promhttp.HandlerOpts{}))
 

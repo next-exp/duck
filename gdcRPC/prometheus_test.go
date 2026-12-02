@@ -666,7 +666,7 @@ func TestStartPrometheus_CreatesHTTPServer(t *testing.T) {
 
 	// startPrometheus spawns a goroutine, verify it doesn't panic
 	assert.NotPanics(t, func() {
-		startPrometheus(metrics, port, logger)
+		startPrometheus(metrics, port, false, logger)
 	})
 
 	// Give the server time to start

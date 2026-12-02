@@ -30,14 +30,14 @@ The API server is the primary interface between the web GUI and the DAQ componen
 │              │                          │                     │
 │  ┌───────────▼──────────┐    ┌──────────▼────────────┐       │
 │  │   Run Control        │    │   Configuration       │       │
-│  │   - StartRun         │    │   - GDC CRUD          │       │
-│  │   - StopRun          │    │   - LDC CRUD          │       │
-│  │   - ForceStopRun     │    │   - Equipment CRUD    │       │
+│  │   - PrepareRun       │    │   - GDC CRUD          │       │
+│  │   - StopRunInstance  │    │   - LDC CRUD          │       │
+│  │   - AbortPreparation │    │   - Equipment CRUD    │       │
 │  │   - RestartServices  │    │   - Decoder config    │       │
 │  └───────────┬──────────┘    └──────────┬────────────┘       │
 │              │                          │                     │
 │  ┌───────────▼──────────────────────────▼────────────┐       │
-│  │              Control Logic (control.go)            │       │
+│  │              Run coordination (lifecycle.go)       │       │
 │  │  - Coordinates LDC/GDC startup sequence            │       │
 │  │  - Manages state transitions                       │       │
 │  │  - Error handling and recovery                     │       │
@@ -77,32 +77,11 @@ are omitted from that scrape. An active run means run control recorded it as
 started; use GDC/LDC event metrics to confirm that data is flowing. For alerts,
 check `duck_api_run_state_read_success == 1` and `up == 1` alongside run status.
 
-### Run Control (`apiHandlerControl.go`)
+### Run control
 
-| Method | Description |
-|--------|-------------|
-| `StartRun` | Starts data acquisition on all enabled GDCs and LDCs |
-| `StopRun` | Gracefully stops data acquisition |
-| `ForceStopRun` | Forces immediate stop (emergency) |
-| `GetProcessStates` | Returns current state of all processes |
-| `RestartServices` | Restarts selected services |
+`RunLifecycleV2` provides the current run state, durable preparation, acquisition handoff, targeted stop and preparation abort. The coordinator releases the workers before it records the terminal outcome. See the [run-control RPC contract](../rpc/README.md#versioned-run-control).
 
-**Start Sequence:**
-1. Validates configuration
-2. Increments run number in database
-3. Sends `StartRun` to all GDCs (parallel)
-4. Waits for GDCs to initialize
-5. Sends `StartRun` to all LDCs (parallel)
-6. Waits for LDCs to initialize
-7. Broadcasts RUNNING state
-
-**Stop Sequence:**
-1. Sends `StopRun` to all LDCs (parallel)
-2. Waits for LDCs to stop
-3. Sends `StopRun` to all GDCs (parallel)
-4. Waits for GDCs to stop
-5. Updates run end time in database
-6. Broadcasts INITIALIZED state
+`DuckAPI.GetProcessStates` requests worker status and `DuckAPI.RestartServices` restarts services while idle.
 
 ### GDC Management (`apiHandlerGDC.go`)
 
@@ -226,8 +205,8 @@ The server exposes ConnectRPC endpoints:
 # Base URL
 http://localhost:1323
 
-# Example: Start a run
-curl -X POST http://localhost:1323/duck.v1.DuckAPI/StartRun \
+# Inspect the current acquisition
+curl -X POST http://localhost:1323/daq/apiService.RunLifecycleV2/GetRunControlState \
   -H "Content-Type: application/json" \
   -d '{}'
 
@@ -250,10 +229,10 @@ curl -X POST http://localhost:1323/duck.v1.DuckAPI/GetGDCs \
 ### State Transitions
 
 ```
-INITIALIZED ──StartRun──> STARTING ──> RUNNING
+INITIALIZED ──Prepare──> STARTING ──> RUNNING
      ▲                                           │
      │                                           │
-     └───────StopRun─────────────────────────────┘
+     └───────Release─────────────────────────────┘
 ```
 
 ## Error Handling
@@ -279,7 +258,7 @@ go test -v ./api/
 go test -cover ./api/
 
 # Run specific handler tests
-go test -v ./api/ -run TestStartRun
+go test -v ./api/ -run TestConditionalStop
 ```
 
 ## Files
@@ -288,7 +267,7 @@ go test -v ./api/ -run TestStartRun
 |------|---------|
 | `server.go` | HTTP server setup and routing |
 | `apiHandler.go` | API server struct definition |
-| `apiHandlerControl.go` | Run control operations |
+| `apiHandlerControl.go` | Process status and service restart handlers |
 | `apiHandlerGDC.go` | GDC CRUD operations |
 | `apiHandlerLDC.go` | LDC CRUD operations |
 | `apiHandlerEquipment.go` | Equipment CRUD operations |
@@ -296,8 +275,9 @@ go test -v ./api/ -run TestStartRun
 | `apiHandlerRunInfo.go` | Run information |
 | `apiHandlerAuth.go` | Authentication |
 | `apiHandlerTestDevice.go` | Test device management |
-| `control.go` | Core run control logic |
-| `controlRoutines.go` | Helper routines for control |
+| `lifecycle.go` | Run ownership, state and commands |
+| `lifecycleWorkers.go` | Worker preparation, observation and release |
+| `control.go`, `controlRoutines.go` | Process status queries |
 | `restart.go` | Service restart logic |
 | `rpc.go` | gRPC client setup |
 | `rpcClient.go` | RPC client functions |

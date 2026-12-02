@@ -21,6 +21,8 @@ import (
 const _ = connect.IsAtLeastVersion1_13_0
 
 const (
+	// SimulatorControlName is the fully-qualified name of the SimulatorControl service.
+	SimulatorControlName = "rpcControl.SimulatorControl"
 	// RunControlName is the fully-qualified name of the RunControl service.
 	RunControlName = "rpcControl.RunControl"
 )
@@ -33,10 +35,19 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// RunControlStartRunProcedure is the fully-qualified name of the RunControl's StartRun RPC.
-	RunControlStartRunProcedure = "/rpcControl.RunControl/StartRun"
-	// RunControlStopRunProcedure is the fully-qualified name of the RunControl's StopRun RPC.
-	RunControlStopRunProcedure = "/rpcControl.RunControl/StopRun"
+	// SimulatorControlStartProcedure is the fully-qualified name of the SimulatorControl's Start RPC.
+	SimulatorControlStartProcedure = "/rpcControl.SimulatorControl/Start"
+	// SimulatorControlStopProcedure is the fully-qualified name of the SimulatorControl's Stop RPC.
+	SimulatorControlStopProcedure = "/rpcControl.SimulatorControl/Stop"
+	// SimulatorControlGetStateProcedure is the fully-qualified name of the SimulatorControl's GetState
+	// RPC.
+	SimulatorControlGetStateProcedure = "/rpcControl.SimulatorControl/GetState"
+	// SimulatorControlPingDevicesProcedure is the fully-qualified name of the SimulatorControl's
+	// PingDevices RPC.
+	SimulatorControlPingDevicesProcedure = "/rpcControl.SimulatorControl/PingDevices"
+	// SimulatorControlGetRunStatisticsProcedure is the fully-qualified name of the SimulatorControl's
+	// GetRunStatistics RPC.
+	SimulatorControlGetRunStatisticsProcedure = "/rpcControl.SimulatorControl/GetRunStatistics"
 	// RunControlGetStateProcedure is the fully-qualified name of the RunControl's GetState RPC.
 	RunControlGetStateProcedure = "/rpcControl.RunControl/GetState"
 	// RunControlPingDevicesProcedure is the fully-qualified name of the RunControl's PingDevices RPC.
@@ -46,10 +57,182 @@ const (
 	RunControlGetRunStatisticsProcedure = "/rpcControl.RunControl/GetRunStatistics"
 )
 
+// SimulatorControlClient is a client for the rpcControl.SimulatorControl service.
+type SimulatorControlClient interface {
+	Start(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	Stop(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	PingDevices(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error)
+	GetRunStatistics(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error)
+}
+
+// NewSimulatorControlClient constructs a client for the rpcControl.SimulatorControl service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewSimulatorControlClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) SimulatorControlClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	simulatorControlMethods := control.File_control_proto.Services().ByName("SimulatorControl").Methods()
+	return &simulatorControlClient{
+		start: connect.NewClient[control.DuckRequest, control.DuckReply](
+			httpClient,
+			baseURL+SimulatorControlStartProcedure,
+			connect.WithSchema(simulatorControlMethods.ByName("Start")),
+			connect.WithClientOptions(opts...),
+		),
+		stop: connect.NewClient[control.DuckRequest, control.DuckReply](
+			httpClient,
+			baseURL+SimulatorControlStopProcedure,
+			connect.WithSchema(simulatorControlMethods.ByName("Stop")),
+			connect.WithClientOptions(opts...),
+		),
+		getState: connect.NewClient[control.DuckRequest, control.DuckReply](
+			httpClient,
+			baseURL+SimulatorControlGetStateProcedure,
+			connect.WithSchema(simulatorControlMethods.ByName("GetState")),
+			connect.WithClientOptions(opts...),
+		),
+		pingDevices: connect.NewClient[control.DuckRequest, control.PingReply](
+			httpClient,
+			baseURL+SimulatorControlPingDevicesProcedure,
+			connect.WithSchema(simulatorControlMethods.ByName("PingDevices")),
+			connect.WithClientOptions(opts...),
+		),
+		getRunStatistics: connect.NewClient[control.DuckRequest, control.RunStatisticsReply](
+			httpClient,
+			baseURL+SimulatorControlGetRunStatisticsProcedure,
+			connect.WithSchema(simulatorControlMethods.ByName("GetRunStatistics")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// simulatorControlClient implements SimulatorControlClient.
+type simulatorControlClient struct {
+	start            *connect.Client[control.DuckRequest, control.DuckReply]
+	stop             *connect.Client[control.DuckRequest, control.DuckReply]
+	getState         *connect.Client[control.DuckRequest, control.DuckReply]
+	pingDevices      *connect.Client[control.DuckRequest, control.PingReply]
+	getRunStatistics *connect.Client[control.DuckRequest, control.RunStatisticsReply]
+}
+
+// Start calls rpcControl.SimulatorControl.Start.
+func (c *simulatorControlClient) Start(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return c.start.CallUnary(ctx, req)
+}
+
+// Stop calls rpcControl.SimulatorControl.Stop.
+func (c *simulatorControlClient) Stop(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return c.stop.CallUnary(ctx, req)
+}
+
+// GetState calls rpcControl.SimulatorControl.GetState.
+func (c *simulatorControlClient) GetState(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return c.getState.CallUnary(ctx, req)
+}
+
+// PingDevices calls rpcControl.SimulatorControl.PingDevices.
+func (c *simulatorControlClient) PingDevices(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error) {
+	return c.pingDevices.CallUnary(ctx, req)
+}
+
+// GetRunStatistics calls rpcControl.SimulatorControl.GetRunStatistics.
+func (c *simulatorControlClient) GetRunStatistics(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error) {
+	return c.getRunStatistics.CallUnary(ctx, req)
+}
+
+// SimulatorControlHandler is an implementation of the rpcControl.SimulatorControl service.
+type SimulatorControlHandler interface {
+	Start(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	Stop(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
+	PingDevices(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error)
+	GetRunStatistics(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error)
+}
+
+// NewSimulatorControlHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewSimulatorControlHandler(svc SimulatorControlHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	simulatorControlMethods := control.File_control_proto.Services().ByName("SimulatorControl").Methods()
+	simulatorControlStartHandler := connect.NewUnaryHandler(
+		SimulatorControlStartProcedure,
+		svc.Start,
+		connect.WithSchema(simulatorControlMethods.ByName("Start")),
+		connect.WithHandlerOptions(opts...),
+	)
+	simulatorControlStopHandler := connect.NewUnaryHandler(
+		SimulatorControlStopProcedure,
+		svc.Stop,
+		connect.WithSchema(simulatorControlMethods.ByName("Stop")),
+		connect.WithHandlerOptions(opts...),
+	)
+	simulatorControlGetStateHandler := connect.NewUnaryHandler(
+		SimulatorControlGetStateProcedure,
+		svc.GetState,
+		connect.WithSchema(simulatorControlMethods.ByName("GetState")),
+		connect.WithHandlerOptions(opts...),
+	)
+	simulatorControlPingDevicesHandler := connect.NewUnaryHandler(
+		SimulatorControlPingDevicesProcedure,
+		svc.PingDevices,
+		connect.WithSchema(simulatorControlMethods.ByName("PingDevices")),
+		connect.WithHandlerOptions(opts...),
+	)
+	simulatorControlGetRunStatisticsHandler := connect.NewUnaryHandler(
+		SimulatorControlGetRunStatisticsProcedure,
+		svc.GetRunStatistics,
+		connect.WithSchema(simulatorControlMethods.ByName("GetRunStatistics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/rpcControl.SimulatorControl/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case SimulatorControlStartProcedure:
+			simulatorControlStartHandler.ServeHTTP(w, r)
+		case SimulatorControlStopProcedure:
+			simulatorControlStopHandler.ServeHTTP(w, r)
+		case SimulatorControlGetStateProcedure:
+			simulatorControlGetStateHandler.ServeHTTP(w, r)
+		case SimulatorControlPingDevicesProcedure:
+			simulatorControlPingDevicesHandler.ServeHTTP(w, r)
+		case SimulatorControlGetRunStatisticsProcedure:
+			simulatorControlGetRunStatisticsHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedSimulatorControlHandler returns CodeUnimplemented from all methods.
+type UnimplementedSimulatorControlHandler struct{}
+
+func (UnimplementedSimulatorControlHandler) Start(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.SimulatorControl.Start is not implemented"))
+}
+
+func (UnimplementedSimulatorControlHandler) Stop(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.SimulatorControl.Stop is not implemented"))
+}
+
+func (UnimplementedSimulatorControlHandler) GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.SimulatorControl.GetState is not implemented"))
+}
+
+func (UnimplementedSimulatorControlHandler) PingDevices(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.SimulatorControl.PingDevices is not implemented"))
+}
+
+func (UnimplementedSimulatorControlHandler) GetRunStatistics(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.SimulatorControl.GetRunStatistics is not implemented"))
+}
+
 // RunControlClient is a client for the rpcControl.RunControl service.
 type RunControlClient interface {
-	StartRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
-	StopRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
 	GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
 	PingDevices(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error)
 	GetRunStatistics(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error)
@@ -66,18 +249,6 @@ func NewRunControlClient(httpClient connect.HTTPClient, baseURL string, opts ...
 	baseURL = strings.TrimRight(baseURL, "/")
 	runControlMethods := control.File_control_proto.Services().ByName("RunControl").Methods()
 	return &runControlClient{
-		startRun: connect.NewClient[control.DuckRequest, control.DuckReply](
-			httpClient,
-			baseURL+RunControlStartRunProcedure,
-			connect.WithSchema(runControlMethods.ByName("StartRun")),
-			connect.WithClientOptions(opts...),
-		),
-		stopRun: connect.NewClient[control.DuckRequest, control.DuckReply](
-			httpClient,
-			baseURL+RunControlStopRunProcedure,
-			connect.WithSchema(runControlMethods.ByName("StopRun")),
-			connect.WithClientOptions(opts...),
-		),
 		getState: connect.NewClient[control.DuckRequest, control.DuckReply](
 			httpClient,
 			baseURL+RunControlGetStateProcedure,
@@ -101,21 +272,9 @@ func NewRunControlClient(httpClient connect.HTTPClient, baseURL string, opts ...
 
 // runControlClient implements RunControlClient.
 type runControlClient struct {
-	startRun         *connect.Client[control.DuckRequest, control.DuckReply]
-	stopRun          *connect.Client[control.DuckRequest, control.DuckReply]
 	getState         *connect.Client[control.DuckRequest, control.DuckReply]
 	pingDevices      *connect.Client[control.DuckRequest, control.PingReply]
 	getRunStatistics *connect.Client[control.DuckRequest, control.RunStatisticsReply]
-}
-
-// StartRun calls rpcControl.RunControl.StartRun.
-func (c *runControlClient) StartRun(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
-	return c.startRun.CallUnary(ctx, req)
-}
-
-// StopRun calls rpcControl.RunControl.StopRun.
-func (c *runControlClient) StopRun(ctx context.Context, req *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
-	return c.stopRun.CallUnary(ctx, req)
 }
 
 // GetState calls rpcControl.RunControl.GetState.
@@ -135,8 +294,6 @@ func (c *runControlClient) GetRunStatistics(ctx context.Context, req *connect.Re
 
 // RunControlHandler is an implementation of the rpcControl.RunControl service.
 type RunControlHandler interface {
-	StartRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
-	StopRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
 	GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error)
 	PingDevices(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.PingReply], error)
 	GetRunStatistics(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.RunStatisticsReply], error)
@@ -149,18 +306,6 @@ type RunControlHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewRunControlHandler(svc RunControlHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	runControlMethods := control.File_control_proto.Services().ByName("RunControl").Methods()
-	runControlStartRunHandler := connect.NewUnaryHandler(
-		RunControlStartRunProcedure,
-		svc.StartRun,
-		connect.WithSchema(runControlMethods.ByName("StartRun")),
-		connect.WithHandlerOptions(opts...),
-	)
-	runControlStopRunHandler := connect.NewUnaryHandler(
-		RunControlStopRunProcedure,
-		svc.StopRun,
-		connect.WithSchema(runControlMethods.ByName("StopRun")),
-		connect.WithHandlerOptions(opts...),
-	)
 	runControlGetStateHandler := connect.NewUnaryHandler(
 		RunControlGetStateProcedure,
 		svc.GetState,
@@ -181,10 +326,6 @@ func NewRunControlHandler(svc RunControlHandler, opts ...connect.HandlerOption) 
 	)
 	return "/rpcControl.RunControl/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case RunControlStartRunProcedure:
-			runControlStartRunHandler.ServeHTTP(w, r)
-		case RunControlStopRunProcedure:
-			runControlStopRunHandler.ServeHTTP(w, r)
 		case RunControlGetStateProcedure:
 			runControlGetStateHandler.ServeHTTP(w, r)
 		case RunControlPingDevicesProcedure:
@@ -199,14 +340,6 @@ func NewRunControlHandler(svc RunControlHandler, opts ...connect.HandlerOption) 
 
 // UnimplementedRunControlHandler returns CodeUnimplemented from all methods.
 type UnimplementedRunControlHandler struct{}
-
-func (UnimplementedRunControlHandler) StartRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.RunControl.StartRun is not implemented"))
-}
-
-func (UnimplementedRunControlHandler) StopRun(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.RunControl.StopRun is not implemented"))
-}
 
 func (UnimplementedRunControlHandler) GetState(context.Context, *connect.Request[control.DuckRequest]) (*connect.Response[control.DuckReply], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rpcControl.RunControl.GetState is not implemented"))

@@ -73,7 +73,7 @@ func ldcServer(s *server, configFilename string) {
 
 		// Get GDC connection pool
 		enabledGDCs := duck.EnabledGDCs(configuration.GDCs)
-		if attempt != nil && !pingDevices(s, &ProbingFactory{}, ldcConfiguration.Equipments) {
+		if !pingDevices(s, &ProbingFactory{}, ldcConfiguration.Equipments) {
 			s.stopOnLocalError("equipment ping failed")
 			s.setState(duck.INITIALIZED)
 			continue

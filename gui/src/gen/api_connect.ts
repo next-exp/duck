@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CheckDisabledRequest, CheckDisabledResponse, CreateEquipmentRequest, CreateEquipmentResponse, CreateGDCRequest, CreateGDCResponse, CreateLDCRequest, CreateLDCResponse, DeleteEquipmentRequest, DeleteEquipmentResponse, DeleteGDCRequest, DeleteGDCResponse, DeleteLDCRequest, DeleteLDCResponse, ForceStopRunRequest, ForceStopRunResponse, GetDecoderConfigurationRequest, GetDecoderConfigurationResponse, GetEquipmentRequest, GetEquipmentResponse, GetEquipmentsRequest, GetEquipmentsResponse, GetGDCRequest, GetGDCResponse, GetGDCsRequest, GetGDCsResponse, GetLDCRequest, GetLDCResponse, GetLDCsRequest, GetLDCsResponse, GetProcessStatesRequest, GetProcessStatesResponse, GetRateHistoryRequest, GetRateHistoryResponse, GetRunNumberRequest, GetRunNumberResponse, GetRunTransitionStatusRequest, GetRunTransitionStatusResponse, GetTestDevicesStatesRequest, GetTestDevicesStatesResponse, GetTestDeviceStatisticsRequest, GetTestDeviceStatisticsResponse, GetTokenRequest, GetTokenResponse, GetTopiConfigurationRequest, GetTopiConfigurationResponse, ListTestDevicesRequest, ListTestDevicesResponse, ListTopiConfigurationsRequest, ListTopiConfigurationsResponse, RestartServicesRequest, RestartServicesResponse, StartRunRequest, StartRunResponse, StartTestDevicesRequest, StartTestDevicesResponse, StopRunRequest, StopRunResponse, StopTestDevicesRequest, StopTestDevicesResponse, UpdateDecoderConfigurationRequest, UpdateDecoderConfigurationResponse, UpdateEquipmentRequest, UpdateEquipmentResponse, UpdateGDCRequest, UpdateGDCResponse, UpdateLDCRequest, UpdateLDCResponse, UpdateTopiConfigurationRequest, UpdateTopiConfigurationResponse } from "./api_pb.js";
+import { CheckDisabledRequest, CheckDisabledResponse, CreateEquipmentRequest, CreateEquipmentResponse, CreateGDCRequest, CreateGDCResponse, CreateLDCRequest, CreateLDCResponse, DeleteEquipmentRequest, DeleteEquipmentResponse, DeleteGDCRequest, DeleteGDCResponse, DeleteLDCRequest, DeleteLDCResponse, GetDecoderConfigurationRequest, GetDecoderConfigurationResponse, GetEquipmentRequest, GetEquipmentResponse, GetEquipmentsRequest, GetEquipmentsResponse, GetGDCRequest, GetGDCResponse, GetGDCsRequest, GetGDCsResponse, GetLDCRequest, GetLDCResponse, GetLDCsRequest, GetLDCsResponse, GetProcessStatesRequest, GetProcessStatesResponse, GetRateHistoryRequest, GetRateHistoryResponse, GetRunNumberRequest, GetRunNumberResponse, GetTestDevicesStatesRequest, GetTestDevicesStatesResponse, GetTestDeviceStatisticsRequest, GetTestDeviceStatisticsResponse, GetTokenRequest, GetTokenResponse, GetTopiConfigurationRequest, GetTopiConfigurationResponse, ListTestDevicesRequest, ListTestDevicesResponse, ListTopiConfigurationsRequest, ListTopiConfigurationsResponse, RestartServicesRequest, RestartServicesResponse, StartTestDevicesRequest, StartTestDevicesResponse, StopTestDevicesRequest, StopTestDevicesResponse, UpdateDecoderConfigurationRequest, UpdateDecoderConfigurationResponse, UpdateEquipmentRequest, UpdateEquipmentResponse, UpdateGDCRequest, UpdateGDCResponse, UpdateLDCRequest, UpdateLDCResponse, UpdateTopiConfigurationRequest, UpdateTopiConfigurationResponse } from "./api_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -17,33 +17,6 @@ export const DuckAPI = {
     /**
      * Run Control Operations
      *
-     * @generated from rpc apiService.DuckAPI.StartRun
-     */
-    startRun: {
-      name: "StartRun",
-      I: StartRunRequest,
-      O: StartRunResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc apiService.DuckAPI.StopRun
-     */
-    stopRun: {
-      name: "StopRun",
-      I: StopRunRequest,
-      O: StopRunResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc apiService.DuckAPI.ForceStopRun
-     */
-    forceStopRun: {
-      name: "ForceStopRun",
-      I: ForceStopRunRequest,
-      O: ForceStopRunResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
      * @generated from rpc apiService.DuckAPI.GetProcessStates
      */
     getProcessStates: {
@@ -59,15 +32,6 @@ export const DuckAPI = {
       name: "RestartServices",
       I: RestartServicesRequest,
       O: RestartServicesResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc apiService.DuckAPI.GetRunTransitionStatus
-     */
-    getRunTransitionStatus: {
-      name: "GetRunTransitionStatus",
-      I: GetRunTransitionStatusRequest,
-      O: GetRunTransitionStatusResponse,
       kind: MethodKind.Unary,
     },
     /**

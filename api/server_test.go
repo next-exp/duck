@@ -92,28 +92,28 @@ func TestLoggingMiddleware(t *testing.T) {
 	assert.True(t, strings.Contains(logOutput, "remote_ip=1.2.3.4:1234"))
 }
 
-func TestShouldForceStopFromMessage(t *testing.T) {
+func TestIsWorkerFailureMessage(t *testing.T) {
 	t.Run("ignores nil messages", func(t *testing.T) {
-		assert.False(t, shouldForceStopFromMessage(nil, "api"))
+		assert.False(t, isWorkerFailureMessage(nil, "api"))
 	})
 
 	t.Run("ignores non error messages", func(t *testing.T) {
 		msg := &duck.Message{Type: duck.MessageInfo, StopProcesses: true, Host: "gdc1"}
-		assert.False(t, shouldForceStopFromMessage(msg, "api"))
+		assert.False(t, isWorkerFailureMessage(msg, "api"))
 	})
 
 	t.Run("ignores non stopping errors", func(t *testing.T) {
 		msg := &duck.Message{Type: duck.MessageError, StopProcesses: false, Host: "gdc1"}
-		assert.False(t, shouldForceStopFromMessage(msg, "api"))
+		assert.False(t, isWorkerFailureMessage(msg, "api"))
 	})
 
 	t.Run("ignores api self errors", func(t *testing.T) {
 		msg := &duck.Message{Type: duck.MessageError, StopProcesses: true, Host: "api"}
-		assert.False(t, shouldForceStopFromMessage(msg, "api"))
+		assert.False(t, isWorkerFailureMessage(msg, "api"))
 	})
 
 	t.Run("forces stop on external errors", func(t *testing.T) {
 		msg := &duck.Message{Type: duck.MessageError, StopProcesses: true, Host: "gdc1next"}
-		assert.True(t, shouldForceStopFromMessage(msg, "api"))
+		assert.True(t, isWorkerFailureMessage(msg, "api"))
 	})
 }

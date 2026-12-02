@@ -266,12 +266,8 @@ func ldcConnectionMonitor(s *server, ldcConnectionOpenChan chan net.Addr,
 				s.setState(duck.STOPPING)
 			}
 			if len(ldcConnections) == 0 {
-				if duck.Attempt(s.getContext()) != nil {
-					// The coordinator distinguishes normal drain from an unexpected disconnect.
-					s.stop()
-				} else {
-					s.stopOnLocalError("No LDC connections, stopping GDC")
-				}
+				// The coordinator distinguishes normal drain from an unexpected disconnect.
+				s.stop()
 			}
 		}
 	}

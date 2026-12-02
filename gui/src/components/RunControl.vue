@@ -37,14 +37,14 @@ function requestId() {
   return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
 }
 
-async function act(action: 'start' | 'stop' | 'abort' | 'force' | 'restart') {
+async function act(action: 'start' | 'stop' | 'abort' | 'restart') {
   if (busy.value) return
   const view = snapshot.value
   busy.value = true
   errorMsg.value = ''
   try {
-    if (action === 'force' || action === 'restart') {
-      const result = action === 'force' ? await duckApiClient.forceStopRun({}) : await duckApiClient.restartServices({})
+    if (action === 'restart') {
+      const result = await duckApiClient.restartServices({})
       if (!result.success) throw new Error(result.message)
     } else if (view?.actions.includes(action)) {
       if (action === 'start') {
@@ -115,7 +115,6 @@ onUnmounted(() => {
       <button data-testid="start-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('start')" @click="act('start')" class="btn btn-success">Start run</button>
       <button data-testid="stop-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('stop')" @click="act('stop')" class="btn btn-error">Stop run</button>
       <button v-if="snapshot?.actions.includes('abort')" data-testid="abort-run-button" :disabled="!enabledControlButtons || busy" @click="act('abort')" class="btn">Abort preparation</button>
-      <button data-testid="force-stop-button" :disabled="!enabledControlButtons || busy" @click="act('force')" class="btn btn-error">Force stop</button>
       <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy" @click="act('restart')" class="btn bg-amber-500 border-amber-600">Restart services</button>
     </div>
   </div>

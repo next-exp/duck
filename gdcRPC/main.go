@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -94,18 +95,12 @@ func (s *server) stopOnLocalError(errMsg string) {
 	s.runActiveCond.L.Unlock()
 }
 
-func (s *server) StartRun(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
-	var result *connect.Response[pb.DuckReply]
-	err := s.lifecycle.Legacy(func() error { result = s.start(nil); return nil })
-	return result, err
-}
-
-func (s *server) start(attempt *duck.WorkerAttempt) *connect.Response[pb.DuckReply] {
+func (s *server) start(attempt *duck.WorkerAttempt) error {
 	s.stateMutex.Lock()
 
 	if s.state != duck.INITIALIZED {
 		s.stateMutex.Unlock()
-		return connect.NewResponse(&pb.DuckReply{Message: "Cannot start before stop"})
+		return errors.New("Cannot start before stop")
 	}
 
 	// Setup context (protected by ctxMutex to prevent data race with changeStateOnStop)
@@ -132,26 +127,21 @@ func (s *server) start(attempt *duck.WorkerAttempt) *connect.Response[pb.DuckRep
 	s.runActiveCond.Broadcast()
 	s.runActiveCond.L.Unlock()
 
-	return connect.NewResponse(&pb.DuckReply{Message: "Started"})
+	return nil
 }
 
-func (s *server) StopRun(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
-	var result *connect.Response[pb.DuckReply]
-	err := s.lifecycle.Legacy(func() error { result = s.stop(); return nil })
-	return result, err
-}
-func (s *server) stop() *connect.Response[pb.DuckReply] {
+func (s *server) stop() error {
 	s.stateMutex.Lock()
 
 	// Already stopped - return success (idempotent, handles local error recovery)
 	if s.state == duck.INITIALIZED {
 		s.stateMutex.Unlock()
-		return connect.NewResponse(&pb.DuckReply{Message: "Stopped"})
+		return nil
 	}
 
-	if s.state != duck.RUNNING && s.state != duck.STARTING && !(s.state == duck.STOPPING && duck.Attempt(s.getContext()) != nil) {
+	if s.state != duck.RUNNING && s.state != duck.STARTING && s.state != duck.STOPPING {
 		s.stateMutex.Unlock()
-		return connect.NewResponse(&pb.DuckReply{Message: "Can not stop before start"})
+		return errors.New("Can not stop before start")
 	}
 
 	// Transition state to STOPPING while cleanup happens
@@ -171,7 +161,7 @@ func (s *server) stop() *connect.Response[pb.DuckReply] {
 	s.runActiveCond.Broadcast()
 	s.runActiveCond.L.Unlock()
 
-	return connect.NewResponse(&pb.DuckReply{Message: "Stopped"})
+	return nil
 }
 
 func (s *server) GetState(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
@@ -254,13 +244,8 @@ func main() {
 	s.lifecycle.Name = s.serverName
 	s.lifecycle.Role = "gdc"
 	s.lifecycle.State = s.getState
-	s.lifecycle.Start = func(a *duck.WorkerAttempt) error {
-		if result := s.start(a); result.Msg.Message != "Started" {
-			return fmt.Errorf("%s", result.Msg.Message)
-		}
-		return nil
-	}
-	s.lifecycle.Stop = func() error { s.stop(); return nil }
+	s.lifecycle.Start = s.start
+	s.lifecycle.Stop = s.stop
 	s.lifecycle.Statistics = func() *pb.RunStatisticsReply { r, _ := s.GetRunStatistics(context.Background(), nil); return r.Msg }
 	workerPath, workerHandler := pbconnect.NewLifecycleWorkerV2Handler(&s.lifecycle)
 	mux.Handle(workerPath, workerHandler)

@@ -62,6 +62,7 @@ func CreateDummyGDCListeners(t *testing.T) {
 
 // TestLDC wraps an LDC process for testing
 type TestLDC struct {
+	lifecycle      testWorkerLifecycle
 	cmd            *exec.Cmd
 	config         *duck.LDCConfiguration
 	configFilename string
@@ -371,6 +372,7 @@ func (l *TestLDC) ConnectRPC() {
 		target,
 	)
 
+	l.lifecycle.client = pbconnect.NewLifecycleWorkerV2Client(http.DefaultClient, target)
 	l.rpcClient = &client
 	l.t.Logf("Connected to LDC ConnectRPC server at %s", target)
 }
@@ -390,40 +392,12 @@ func (l *TestLDC) WaitForState(expectedState string, timeout time.Duration) erro
 
 // StartRun starts a data acquisition run via ConnectRPC
 func (l *TestLDC) StartRun() error {
-	if l.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	resp, err := (*l.rpcClient).StartRun(ctx, connect.NewRequest(&pb.DuckRequest{}))
-	if err != nil {
-		return fmt.Errorf("StartRun failed: %w", err)
-	}
-
-	l.t.Logf("StartRun response: %s", resp.Msg.Message)
-
-	// Wait until LDC reports RUNNING to avoid race in tests
-	return l.WaitForState("RUNNING", 10*time.Second)
+	return l.lifecycle.prepare(l.configFilename)
 }
 
 // StopRun stops a data acquisition run via ConnectRPC
 func (l *TestLDC) StopRun() error {
-	if l.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	resp, err := (*l.rpcClient).StopRun(ctx, connect.NewRequest(&pb.DuckRequest{}))
-	if err != nil {
-		return fmt.Errorf("StopRun failed: %w", err)
-	}
-
-	l.t.Logf("StopRun response: %s", resp.Msg.Message)
-	return nil
+	return l.lifecycle.release()
 }
 
 // GetState retrieves the current state via ConnectRPC

@@ -33,20 +33,11 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// DuckAPIStartRunProcedure is the fully-qualified name of the DuckAPI's StartRun RPC.
-	DuckAPIStartRunProcedure = "/apiService.DuckAPI/StartRun"
-	// DuckAPIStopRunProcedure is the fully-qualified name of the DuckAPI's StopRun RPC.
-	DuckAPIStopRunProcedure = "/apiService.DuckAPI/StopRun"
-	// DuckAPIForceStopRunProcedure is the fully-qualified name of the DuckAPI's ForceStopRun RPC.
-	DuckAPIForceStopRunProcedure = "/apiService.DuckAPI/ForceStopRun"
 	// DuckAPIGetProcessStatesProcedure is the fully-qualified name of the DuckAPI's GetProcessStates
 	// RPC.
 	DuckAPIGetProcessStatesProcedure = "/apiService.DuckAPI/GetProcessStates"
 	// DuckAPIRestartServicesProcedure is the fully-qualified name of the DuckAPI's RestartServices RPC.
 	DuckAPIRestartServicesProcedure = "/apiService.DuckAPI/RestartServices"
-	// DuckAPIGetRunTransitionStatusProcedure is the fully-qualified name of the DuckAPI's
-	// GetRunTransitionStatus RPC.
-	DuckAPIGetRunTransitionStatusProcedure = "/apiService.DuckAPI/GetRunTransitionStatus"
 	// DuckAPICreateGDCProcedure is the fully-qualified name of the DuckAPI's CreateGDC RPC.
 	DuckAPICreateGDCProcedure = "/apiService.DuckAPI/CreateGDC"
 	// DuckAPIGetGDCsProcedure is the fully-qualified name of the DuckAPI's GetGDCs RPC.
@@ -118,12 +109,8 @@ const (
 // DuckAPIClient is a client for the apiService.DuckAPI service.
 type DuckAPIClient interface {
 	// Run Control Operations
-	StartRun(context.Context, *connect.Request[api.StartRunRequest]) (*connect.Response[api.StartRunResponse], error)
-	StopRun(context.Context, *connect.Request[api.StopRunRequest]) (*connect.Response[api.StopRunResponse], error)
-	ForceStopRun(context.Context, *connect.Request[api.ForceStopRunRequest]) (*connect.Response[api.ForceStopRunResponse], error)
 	GetProcessStates(context.Context, *connect.Request[api.GetProcessStatesRequest]) (*connect.Response[api.GetProcessStatesResponse], error)
 	RestartServices(context.Context, *connect.Request[api.RestartServicesRequest]) (*connect.Response[api.RestartServicesResponse], error)
-	GetRunTransitionStatus(context.Context, *connect.Request[api.GetRunTransitionStatusRequest]) (*connect.Response[api.GetRunTransitionStatusResponse], error)
 	// GDC Management
 	CreateGDC(context.Context, *connect.Request[api.CreateGDCRequest]) (*connect.Response[api.CreateGDCResponse], error)
 	GetGDCs(context.Context, *connect.Request[api.GetGDCsRequest]) (*connect.Response[api.GetGDCsResponse], error)
@@ -175,24 +162,6 @@ func NewDuckAPIClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 	baseURL = strings.TrimRight(baseURL, "/")
 	duckAPIMethods := api.File_api_proto.Services().ByName("DuckAPI").Methods()
 	return &duckAPIClient{
-		startRun: connect.NewClient[api.StartRunRequest, api.StartRunResponse](
-			httpClient,
-			baseURL+DuckAPIStartRunProcedure,
-			connect.WithSchema(duckAPIMethods.ByName("StartRun")),
-			connect.WithClientOptions(opts...),
-		),
-		stopRun: connect.NewClient[api.StopRunRequest, api.StopRunResponse](
-			httpClient,
-			baseURL+DuckAPIStopRunProcedure,
-			connect.WithSchema(duckAPIMethods.ByName("StopRun")),
-			connect.WithClientOptions(opts...),
-		),
-		forceStopRun: connect.NewClient[api.ForceStopRunRequest, api.ForceStopRunResponse](
-			httpClient,
-			baseURL+DuckAPIForceStopRunProcedure,
-			connect.WithSchema(duckAPIMethods.ByName("ForceStopRun")),
-			connect.WithClientOptions(opts...),
-		),
 		getProcessStates: connect.NewClient[api.GetProcessStatesRequest, api.GetProcessStatesResponse](
 			httpClient,
 			baseURL+DuckAPIGetProcessStatesProcedure,
@@ -203,12 +172,6 @@ func NewDuckAPIClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 			httpClient,
 			baseURL+DuckAPIRestartServicesProcedure,
 			connect.WithSchema(duckAPIMethods.ByName("RestartServices")),
-			connect.WithClientOptions(opts...),
-		),
-		getRunTransitionStatus: connect.NewClient[api.GetRunTransitionStatusRequest, api.GetRunTransitionStatusResponse](
-			httpClient,
-			baseURL+DuckAPIGetRunTransitionStatusProcedure,
-			connect.WithSchema(duckAPIMethods.ByName("GetRunTransitionStatus")),
 			connect.WithClientOptions(opts...),
 		),
 		createGDC: connect.NewClient[api.CreateGDCRequest, api.CreateGDCResponse](
@@ -390,12 +353,8 @@ func NewDuckAPIClient(httpClient connect.HTTPClient, baseURL string, opts ...con
 
 // duckAPIClient implements DuckAPIClient.
 type duckAPIClient struct {
-	startRun                   *connect.Client[api.StartRunRequest, api.StartRunResponse]
-	stopRun                    *connect.Client[api.StopRunRequest, api.StopRunResponse]
-	forceStopRun               *connect.Client[api.ForceStopRunRequest, api.ForceStopRunResponse]
 	getProcessStates           *connect.Client[api.GetProcessStatesRequest, api.GetProcessStatesResponse]
 	restartServices            *connect.Client[api.RestartServicesRequest, api.RestartServicesResponse]
-	getRunTransitionStatus     *connect.Client[api.GetRunTransitionStatusRequest, api.GetRunTransitionStatusResponse]
 	createGDC                  *connect.Client[api.CreateGDCRequest, api.CreateGDCResponse]
 	getGDCs                    *connect.Client[api.GetGDCsRequest, api.GetGDCsResponse]
 	getGDC                     *connect.Client[api.GetGDCRequest, api.GetGDCResponse]
@@ -427,21 +386,6 @@ type duckAPIClient struct {
 	getTestDeviceStatistics    *connect.Client[api.GetTestDeviceStatisticsRequest, api.GetTestDeviceStatisticsResponse]
 }
 
-// StartRun calls apiService.DuckAPI.StartRun.
-func (c *duckAPIClient) StartRun(ctx context.Context, req *connect.Request[api.StartRunRequest]) (*connect.Response[api.StartRunResponse], error) {
-	return c.startRun.CallUnary(ctx, req)
-}
-
-// StopRun calls apiService.DuckAPI.StopRun.
-func (c *duckAPIClient) StopRun(ctx context.Context, req *connect.Request[api.StopRunRequest]) (*connect.Response[api.StopRunResponse], error) {
-	return c.stopRun.CallUnary(ctx, req)
-}
-
-// ForceStopRun calls apiService.DuckAPI.ForceStopRun.
-func (c *duckAPIClient) ForceStopRun(ctx context.Context, req *connect.Request[api.ForceStopRunRequest]) (*connect.Response[api.ForceStopRunResponse], error) {
-	return c.forceStopRun.CallUnary(ctx, req)
-}
-
 // GetProcessStates calls apiService.DuckAPI.GetProcessStates.
 func (c *duckAPIClient) GetProcessStates(ctx context.Context, req *connect.Request[api.GetProcessStatesRequest]) (*connect.Response[api.GetProcessStatesResponse], error) {
 	return c.getProcessStates.CallUnary(ctx, req)
@@ -450,11 +394,6 @@ func (c *duckAPIClient) GetProcessStates(ctx context.Context, req *connect.Reque
 // RestartServices calls apiService.DuckAPI.RestartServices.
 func (c *duckAPIClient) RestartServices(ctx context.Context, req *connect.Request[api.RestartServicesRequest]) (*connect.Response[api.RestartServicesResponse], error) {
 	return c.restartServices.CallUnary(ctx, req)
-}
-
-// GetRunTransitionStatus calls apiService.DuckAPI.GetRunTransitionStatus.
-func (c *duckAPIClient) GetRunTransitionStatus(ctx context.Context, req *connect.Request[api.GetRunTransitionStatusRequest]) (*connect.Response[api.GetRunTransitionStatusResponse], error) {
-	return c.getRunTransitionStatus.CallUnary(ctx, req)
 }
 
 // CreateGDC calls apiService.DuckAPI.CreateGDC.
@@ -605,12 +544,8 @@ func (c *duckAPIClient) GetTestDeviceStatistics(ctx context.Context, req *connec
 // DuckAPIHandler is an implementation of the apiService.DuckAPI service.
 type DuckAPIHandler interface {
 	// Run Control Operations
-	StartRun(context.Context, *connect.Request[api.StartRunRequest]) (*connect.Response[api.StartRunResponse], error)
-	StopRun(context.Context, *connect.Request[api.StopRunRequest]) (*connect.Response[api.StopRunResponse], error)
-	ForceStopRun(context.Context, *connect.Request[api.ForceStopRunRequest]) (*connect.Response[api.ForceStopRunResponse], error)
 	GetProcessStates(context.Context, *connect.Request[api.GetProcessStatesRequest]) (*connect.Response[api.GetProcessStatesResponse], error)
 	RestartServices(context.Context, *connect.Request[api.RestartServicesRequest]) (*connect.Response[api.RestartServicesResponse], error)
-	GetRunTransitionStatus(context.Context, *connect.Request[api.GetRunTransitionStatusRequest]) (*connect.Response[api.GetRunTransitionStatusResponse], error)
 	// GDC Management
 	CreateGDC(context.Context, *connect.Request[api.CreateGDCRequest]) (*connect.Response[api.CreateGDCResponse], error)
 	GetGDCs(context.Context, *connect.Request[api.GetGDCsRequest]) (*connect.Response[api.GetGDCsResponse], error)
@@ -658,24 +593,6 @@ type DuckAPIHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewDuckAPIHandler(svc DuckAPIHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	duckAPIMethods := api.File_api_proto.Services().ByName("DuckAPI").Methods()
-	duckAPIStartRunHandler := connect.NewUnaryHandler(
-		DuckAPIStartRunProcedure,
-		svc.StartRun,
-		connect.WithSchema(duckAPIMethods.ByName("StartRun")),
-		connect.WithHandlerOptions(opts...),
-	)
-	duckAPIStopRunHandler := connect.NewUnaryHandler(
-		DuckAPIStopRunProcedure,
-		svc.StopRun,
-		connect.WithSchema(duckAPIMethods.ByName("StopRun")),
-		connect.WithHandlerOptions(opts...),
-	)
-	duckAPIForceStopRunHandler := connect.NewUnaryHandler(
-		DuckAPIForceStopRunProcedure,
-		svc.ForceStopRun,
-		connect.WithSchema(duckAPIMethods.ByName("ForceStopRun")),
-		connect.WithHandlerOptions(opts...),
-	)
 	duckAPIGetProcessStatesHandler := connect.NewUnaryHandler(
 		DuckAPIGetProcessStatesProcedure,
 		svc.GetProcessStates,
@@ -686,12 +603,6 @@ func NewDuckAPIHandler(svc DuckAPIHandler, opts ...connect.HandlerOption) (strin
 		DuckAPIRestartServicesProcedure,
 		svc.RestartServices,
 		connect.WithSchema(duckAPIMethods.ByName("RestartServices")),
-		connect.WithHandlerOptions(opts...),
-	)
-	duckAPIGetRunTransitionStatusHandler := connect.NewUnaryHandler(
-		DuckAPIGetRunTransitionStatusProcedure,
-		svc.GetRunTransitionStatus,
-		connect.WithSchema(duckAPIMethods.ByName("GetRunTransitionStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
 	duckAPICreateGDCHandler := connect.NewUnaryHandler(
@@ -870,18 +781,10 @@ func NewDuckAPIHandler(svc DuckAPIHandler, opts ...connect.HandlerOption) (strin
 	)
 	return "/apiService.DuckAPI/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case DuckAPIStartRunProcedure:
-			duckAPIStartRunHandler.ServeHTTP(w, r)
-		case DuckAPIStopRunProcedure:
-			duckAPIStopRunHandler.ServeHTTP(w, r)
-		case DuckAPIForceStopRunProcedure:
-			duckAPIForceStopRunHandler.ServeHTTP(w, r)
 		case DuckAPIGetProcessStatesProcedure:
 			duckAPIGetProcessStatesHandler.ServeHTTP(w, r)
 		case DuckAPIRestartServicesProcedure:
 			duckAPIRestartServicesHandler.ServeHTTP(w, r)
-		case DuckAPIGetRunTransitionStatusProcedure:
-			duckAPIGetRunTransitionStatusHandler.ServeHTTP(w, r)
 		case DuckAPICreateGDCProcedure:
 			duckAPICreateGDCHandler.ServeHTTP(w, r)
 		case DuckAPIGetGDCsProcedure:
@@ -949,28 +852,12 @@ func NewDuckAPIHandler(svc DuckAPIHandler, opts ...connect.HandlerOption) (strin
 // UnimplementedDuckAPIHandler returns CodeUnimplemented from all methods.
 type UnimplementedDuckAPIHandler struct{}
 
-func (UnimplementedDuckAPIHandler) StartRun(context.Context, *connect.Request[api.StartRunRequest]) (*connect.Response[api.StartRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.StartRun is not implemented"))
-}
-
-func (UnimplementedDuckAPIHandler) StopRun(context.Context, *connect.Request[api.StopRunRequest]) (*connect.Response[api.StopRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.StopRun is not implemented"))
-}
-
-func (UnimplementedDuckAPIHandler) ForceStopRun(context.Context, *connect.Request[api.ForceStopRunRequest]) (*connect.Response[api.ForceStopRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.ForceStopRun is not implemented"))
-}
-
 func (UnimplementedDuckAPIHandler) GetProcessStates(context.Context, *connect.Request[api.GetProcessStatesRequest]) (*connect.Response[api.GetProcessStatesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.GetProcessStates is not implemented"))
 }
 
 func (UnimplementedDuckAPIHandler) RestartServices(context.Context, *connect.Request[api.RestartServicesRequest]) (*connect.Response[api.RestartServicesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.RestartServices is not implemented"))
-}
-
-func (UnimplementedDuckAPIHandler) GetRunTransitionStatus(context.Context, *connect.Request[api.GetRunTransitionStatusRequest]) (*connect.Response[api.GetRunTransitionStatusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.DuckAPI.GetRunTransitionStatus is not implemented"))
 }
 
 func (UnimplementedDuckAPIHandler) CreateGDC(context.Context, *connect.Request[api.CreateGDCRequest]) (*connect.Response[api.CreateGDCResponse], error) {
