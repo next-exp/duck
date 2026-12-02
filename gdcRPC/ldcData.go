@@ -66,8 +66,7 @@ func readLDCData(s *server, conn net.Conn, data *[][]byte, dataChannel chan LDCD
 		return err
 	}
 
-	processData(s, nRead, tmp, data, dataChannel, count, size, expectedEventID, ldc)
-	return nil
+	return processData(s, nRead, tmp, data, dataChannel, count, size, expectedEventID, ldc)
 }
 
 func processData(s *server, nRead int, tmp []byte, data *[][]byte, dataChannel chan LDCData,
@@ -133,10 +132,10 @@ func processData(s *server, nRead int, tmp []byte, data *[][]byte, dataChannel c
 
 		if eventID != uint32(*expectedEventID) {
 			// Stop processing if the event ID is not the expected one
-			message := fmt.Sprintf("GDC Error, expected event %d, found %d, from LDC %d", *expectedEventID, eventID, ldcID)
+			err := fmt.Errorf("GDC Error, expected event %d, found %d, from LDC %d", *expectedEventID, eventID, ldcID)
 			s.metrics.evtErrorCounter.Inc()
-			s.stopOnLocalError(message)
-			*expectedEventID = int(eventID)
+			s.stopOnLocalError(err.Error())
+			return err
 		}
 
 		// Send data to the next step
@@ -160,7 +159,7 @@ func processData(s *server, nRead int, tmp []byte, data *[][]byte, dataChannel c
 		// If there is more data in the buffer, process it
 		nReadUpdated := nRead - int(remaining)
 		if nReadUpdated > 0 {
-			processData(s, nReadUpdated, tmp[remaining:nRead], data, dataChannel, count, size, expectedEventID, ldc)
+			return processData(s, nReadUpdated, tmp[remaining:nRead], data, dataChannel, count, size, expectedEventID, ldc)
 		}
 	} else {
 		*data = append(*data, tmp[:nRead])

@@ -163,7 +163,7 @@ func TestGdcConnection_ValidAddress_ReturnsConnection(t *testing.T) {
 	}
 
 	// Act
-	conn, err := gdcConnection(gdcConfig)
+	conn, err := gdcConnection(gdcConfig, defaultGdcTimeout)
 
 	// Assert
 	require.NoError(t, err)
@@ -237,7 +237,7 @@ func TestGdcConnection_DNSError_ReturnsDNSErrorType(t *testing.T) {
 	}
 
 	// Act
-	conn, err := gdcConnection(gdcConfig)
+	conn, err := gdcConnection(gdcConfig, defaultGdcTimeout)
 
 	// Assert
 	require.Error(t, err)
@@ -262,7 +262,7 @@ func TestGdcConnection_ConnectionRefused_ReturnsRefusedErrorType(t *testing.T) {
 	}
 
 	// Act
-	conn, err := gdcConnection(gdcConfig)
+	conn, err := gdcConnection(gdcConfig, defaultGdcTimeout)
 
 	// Assert
 	require.Error(t, err)
@@ -280,42 +280,15 @@ func TestGdcConnection_ConnectionRefused_ReturnsRefusedErrorType(t *testing.T) {
 
 func TestGdcConnection_Timeout_ReturnsTimeoutErrorType(t *testing.T) {
 	testhelpers.SetupTest()
-	// Setup - use a non-routable IP that will cause a timeout
-	// 192.0.2.1 is in TEST-NET-1 (RFC 5737) and should never route
-	gdcConfig := duck.GDCConfiguration{
-		Host: "test-gdc-timeout",
-		IP:   "192.0.2.1",
-		Port: 9999,
-	}
-
-	// Act with a deadline to prevent test from hanging forever
-	done := make(chan struct {
-		conn *net.TCPConn
-		err  error
-	}, 1)
-	go func() {
-		conn, err := gdcConnection(gdcConfig)
-		done <- struct {
-			conn *net.TCPConn
-			err  error
-		}{conn, err}
-	}()
-
-	// Assert - should get an error within reasonable time
-	select {
-	case result := <-done:
-		require.Error(t, result.err)
-		assert.Nil(t, result.conn)
-
-		// Verify it's a TimeoutError
-		timeoutErr, ok := result.err.(*TimeoutError)
-		require.True(t, ok, "Error should be of type TimeoutError")
-		assert.Equal(t, "test-gdc-timeout", timeoutErr.Host)
-		assert.Equal(t, "192.0.2.1", timeoutErr.IP)
-		assert.Equal(t, 9999, timeoutErr.Port)
-		assert.Equal(t, "timeout", timeoutErr.Type())
-		assert.NotNil(t, timeoutErr.Unwrap())
-	case <-time.After(10 * time.Second):
-		t.Fatal("Connection did not timeout within expected time")
-	}
+	gdc := duck.GDCConfiguration{Host: "test-gdc-timeout", IP: "127.0.0.1", Port: 9999}
+	// An expired dial timeout is deterministic even when the network is unreachable.
+	conn, err := gdcConnection(gdc, -time.Second)
+	require.Nil(t, conn)
+	var timeoutErr *TimeoutError
+	require.ErrorAs(t, err, &timeoutErr)
+	assert.Equal(t, gdc.Host, timeoutErr.Host)
+	assert.Equal(t, gdc.IP, timeoutErr.IP)
+	assert.Equal(t, gdc.Port, timeoutErr.Port)
+	assert.Equal(t, "timeout", timeoutErr.Type())
+	assert.NotNil(t, timeoutErr.Unwrap())
 }

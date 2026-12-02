@@ -203,7 +203,8 @@ func acceptTCPConnections(s *server, listener *net.TCPListener, dataChannel chan
 		s.logger.Slog.Error(message)
 		return
 	}
-	ldcConnectionOpenChan := make(chan net.Addr, tcpConnChBufferSize)
+	// Register the connection before its handler can report a disconnect.
+	ldcConnectionOpenChan := make(chan net.Addr)
 	ldcConnectionCloseChan := make(chan net.Addr, tcpConnChBufferSize)
 	var handlers sync.WaitGroup
 	defer handlers.Wait()

@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	duck "github.com/jmbenlloch/next_duck/pkg"
 	"github.com/jmbenlloch/next_duck/gdcRPC/testhelpers"
+	duck "github.com/jmbenlloch/next_duck/pkg"
 )
 
 // Helper function to create a test server with context
@@ -374,17 +374,8 @@ func TestWriteBinaryData_LargeData(t *testing.T) {
 // TestStopOnIOError_CancelsContext tests that IO errors cancel the context
 func TestStopOnIOError_CancelsContext(t *testing.T) {
 	// Setup
-	ctx, cancel := context.WithCancel(context.Background())
-	cancelCtx := func() {}
-	s := &server{
-		ctx:            context.WithValue(ctx, "cancelCtx", cancel),
-		cancelCtx:      cancelCtx,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.INITIALIZED,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
+	s := createTestServer()
+	s.runActive = true
 
 	testError := fmt.Errorf("test IO error")
 
@@ -398,22 +389,13 @@ func TestStopOnIOError_CancelsContext(t *testing.T) {
 	default:
 		t.Fatal("Context should be cancelled after IO error")
 	}
+	assert.False(t, s.runActive)
 }
 
 // TestStopOnIOError_MissingCancelFunc tests graceful handling when cancelCtx is missing
 func TestStopOnIOError_MissingCancelFunc(t *testing.T) {
-	// Setup - context without cancelCtx
-	ctx := context.Background()
-	cancelCtx := func() {}
-	s := &server{
-		ctx:            ctx,
-		cancelCtx:      cancelCtx,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.INITIALIZED,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
+	s := createTestServer()
+	s.cancelCtx = nil
 
 	testError := fmt.Errorf("test IO error")
 

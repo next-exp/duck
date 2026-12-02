@@ -98,7 +98,7 @@ func gdcGDCConnetionPool(gdcs []duck.GDCConfiguration) ([]net.Conn, error) {
 	for i := 0; i < nGDCs; i++ {
 		gdc := gdcs[i]
 		if gdc.Enabled {
-			gdcConn, err := gdcConnection(gdc)
+			gdcConn, err := gdcConnection(gdc, defaultGdcTimeout)
 			if err != nil {
 				// Close any established connections before returning
 				for _, conn := range gdcConnections {
@@ -113,7 +113,7 @@ func gdcGDCConnetionPool(gdcs []duck.GDCConfiguration) ([]net.Conn, error) {
 	return gdcConnections, nil
 }
 
-func gdcConnection(gdcConfiguration duck.GDCConfiguration) (*net.TCPConn, error) {
+func gdcConnection(gdcConfiguration duck.GDCConfiguration, timeout time.Duration) (*net.TCPConn, error) {
 	// Resolve the string address to a TCP address
 	address := fmt.Sprintf("%s:%d", gdcConfiguration.IP, gdcConfiguration.Port)
 	tcpAddr, err := net.ResolveTCPAddr("tcp4", address)
@@ -128,7 +128,7 @@ func gdcConnection(gdcConfiguration duck.GDCConfiguration) (*net.TCPConn, error)
 
 	// Connect to the address with tcp using a timeout
 	dialer := &net.Dialer{
-		Timeout: defaultGdcTimeout,
+		Timeout: timeout,
 	}
 	conn, err := dialer.Dial("tcp", tcpAddr.String())
 	if err != nil {
