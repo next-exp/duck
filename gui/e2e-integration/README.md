@@ -14,9 +14,9 @@ Integration tests validate:
 
 | Situation | Command |
 |-----------|---------|
-| Nightly/CI pipeline | `npm run test:e2e:integration` |
-| Before major release | `npm run test:e2e:integration` |
-| After API contract changes | `npm run test:e2e:integration` |
+| Nightly/CI pipeline | `npm run docker:test:integration:full` |
+| Before major release | `npm run docker:test:integration:full` |
+| After API contract changes | `npm run docker:test:integration:full` |
 | Local development | Rarely (use `npm run test:e2e` instead) |
 
 ## Prerequisites
@@ -27,9 +27,9 @@ Integration tests run entirely in Docker. Ensure you have the necessary Docker i
 
 ```bash
 cd /path/to/duck  # Go to repository root
-docker build -t duck-e2e:latest -f docker/e2e/Dockerfile .
+task e2e:build
 cd gui
-docker build -t duck-playwright:latest -f Dockerfile.playwright .
+docker compose -f docker-compose.playwright.yml build playwright
 ```
 
 ## Running Tests
@@ -37,15 +37,16 @@ docker build -t duck-playwright:latest -f Dockerfile.playwright .
 ### Run All Integration Tests (Docker-based)
 
 ```bash
-# Run everything in Docker - builds GUI, starts backends, runs tests, cleans up
+# Start MySQL, Centrifugo, the API, two GDCs and two LDCs, run tests and clean up
 npm run docker:test:integration:full
 ```
 
 ### Run Tests with More Control
 
 ```bash
-# Start all services (backends + test runner)
-docker compose -f docker-compose.playwright.yml --profile integration up --abort-on-container-exit
+# Start the integration services and run the test container
+docker compose -f docker-compose.playwright.yml --profile integration up -d --wait
+npm run docker:test:integration
 
 # Clean up afterwards
 docker compose -f docker-compose.playwright.yml --profile integration down -v
@@ -162,9 +163,9 @@ jobs:
 
       - name: Build Docker images
         run: |
-          docker build -t duck-e2e:latest -f docker/e2e/Dockerfile .
+          task e2e:build
           cd gui
-          docker build -t duck-playwright:latest -f Dockerfile.playwright .
+          docker compose -f docker-compose.playwright.yml build playwright
 
       - name: Run integration tests
         run: |

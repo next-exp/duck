@@ -4,6 +4,17 @@ networks:
   playwright-net:
     driver: bridge
 
+# The integration seed assigns each worker a distinct port on the API's loopback.
+x-worker: &worker
+  image: duck-e2e:latest
+  network_mode: service:api
+  depends_on:
+    api:
+      condition: service_healthy
+    centrifugo:
+      condition: service_healthy
+  profiles: [integration]
+
 services:
   # Playwright test container
   playwright:
@@ -61,6 +72,22 @@ services:
     profiles:
       - integration
 
+  gdc1:
+    <<: *worker
+    command: ["/app/bin/gdcRPC", "-config", "/app/docker/e2e/configuration.yml", "-name", "test_gdc1"]
+
+  gdc2:
+    <<: *worker
+    command: ["/app/bin/gdcRPC", "-config", "/app/docker/e2e/configuration.yml", "-name", "test_gdc2"]
+
+  ldc1:
+    <<: *worker
+    command: ["/app/bin/ldcRPC", "-config", "/app/docker/e2e/configuration.yml", "-name", "test_ldc1"]
+
+  ldc2:
+    <<: *worker
+    command: ["/app/bin/ldcRPC", "-config", "/app/docker/e2e/configuration.yml", "-name", "test_ldc2"]
+
   centrifugo:
     image: centrifugo/centrifugo:v5.2.0
     container_name: duck-playwright-centrifugo
@@ -88,14 +115,17 @@ services:
       MYSQL_USER: duck
       MYSQL_PASSWORD: dummy_password
     healthcheck:
-      test: ["CMD", "mysql", "-u", "duck", "-pdummy_password", "-e", "SELECT 1 FROM gdcs LIMIT 1;", "duck"]
+      test: ["CMD", "mysql", "--protocol=TCP", "-u", "duck", "-pdummy_password", "-e", "SELECT 1 FROM gdcs LIMIT 1;", "duck"]
       interval: 5s
       timeout: 3s
       retries: 50
       start_period: 40s
     volumes:
       - mysql-playwright-data:/var/lib/mysql
-      - ../docker/e2e/mysql/init:/docker-entrypoint-initdb.d:ro
+      - ../docker/e2e/mysql/init/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../docker/e2e/mysql/init/02-users.sql:/docker-entrypoint-initdb.d/02-users.sql:ro
+      - ../integration_tests/fixtures/database/integration_seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
+      - ../database/migrations/20261104_add_rate_samples.sql:/docker-entrypoint-initdb.d/04-rate-samples.sql:ro
     networks:
       - playwright-net
     profiles:

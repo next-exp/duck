@@ -8,7 +8,8 @@
  *   npm run docker:test:integration:full
  *
  * Or manually:
- *   docker compose -f docker-compose.playwright.yml --profile integration up --abort-on-container-exit
+ *   docker compose -f docker-compose.playwright.yml --profile integration up -d --wait
+ *   npm run docker:test:integration
  *   docker compose -f docker-compose.playwright.yml --profile integration down -v
  */
 
@@ -104,57 +105,25 @@ test.describe('Integration Tests - Real Backend', () => {
 
   test.describe('Real WebSocket/Centrifuge Tests', () => {
     test('should connect to real Centrifugo server', async ({ page }) => {
-      await page.goto('/')
-      await page.waitForLoadState('networkidle')
-
-      // Wait for WebSocket connection to establish (up to 10 seconds)
-      // On success, error/warning messages are cleared
-      // On failure, "Disconnected from server" or "Error in server connection" is shown
-      const errorLocator = page.locator('text=/disconnected|error.*server/i')
-      const connectingLocator = page.locator('text=/connecting/i')
-
-      // Wait up to 10 seconds for connection to succeed (no error message visible)
-      // or fail (error message visible)
-      const startTime = Date.now()
-      const timeout = 10000
-      let connected = false
-
-      while (Date.now() - startTime < timeout) {
-        const hasError = await errorLocator.count() > 0
-        const isConnecting = await connectingLocator.count() > 0
-
-        if (hasError) {
-          // Connection failed - get the actual error message for debugging
-          const errorText = await errorLocator.first().textContent()
-          throw new Error(`Centrifugo connection failed: ${errorText}`)
-        }
-
-        if (!isConnecting) {
-          // No longer connecting and no error - connected!
-          connected = true
-          break
-        }
-
-        await page.waitForTimeout(500)
-      }
-
-      expect(connected).toBe(true)
+      let subscribed = false
+      page.on('websocket', socket => {
+        if (socket.url() !== `${WS_URL}/connection/websocket`) return
+        socket.on('framereceived', ({payload}) => {
+          for (const line of payload.toString().split('\n').filter(Boolean)) {
+            if (JSON.parse(line).subscribe) subscribed = true
+          }
+        })
+      })
+      await page.goto('/daq/')
+      await expect.poll(() => subscribed, {timeout: 10_000, message: 'Centrifugo acknowledged the subscription'}).toBe(true)
     })
 
-    test('should receive real state messages from backend', async ({ page, request }) => {
-      await page.goto('/')
-      await page.waitForLoadState('networkidle')
-
-      // Wait for initial WebSocket messages
-      await page.waitForTimeout(5000)
-
-      // Check that status indicator is visible (populated by WebSocket)
-      const statusContainer = page.locator('[data-testid="status-container"]')
-      await expect(statusContainer).toBeVisible()
-
-      // The status should reflect real backend state
-      const statusText = await statusContainer.textContent()
-      expect(statusText).toBeTruthy()
+    test('should show idle status with the configured workers online', async ({ page }) => {
+      await page.goto('/daq/')
+      await expect(page.getByTestId('status-container')).toContainText('State: IDLE')
+      await page.locator('#lock-controls').check()
+      await expect(page.getByTestId('start-run-button')).toBeEnabled()
+      await expect(page.getByTestId('rate-history-panel')).toContainText('No rate history available for this run yet.')
     })
 
     test('should display run statistics from real backend', async ({ page }) => {
@@ -321,7 +290,7 @@ test.describe('Integration Tests - Real Backend', () => {
  *   npm run docker:test:integration:full
  *
  * This will:
- *   1. Start all backend services (MySQL, Centrifugo, API)
+ *   1. Start MySQL, Centrifugo, the API and the four workers
  *   2. Build and run the Playwright tests
  *   3. Clean up all containers and volumes
  *
