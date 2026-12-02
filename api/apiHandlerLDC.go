@@ -7,16 +7,20 @@ import (
 	"sort"
 
 	"connectrpc.com/connect"
-	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	"github.com/jmbenlloch/next_duck/pkg/database"
+	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	"golang.org/x/exp/maps"
 )
 
 // ===== LDC Management =====
 
 func (s *DuckAPIServer) CreateLDC(ctx context.Context, req *connect.Request[pb.CreateLDCRequest]) (*connect.Response[pb.CreateLDCResponse], error) {
+	if err := validateRestartSSHHost(req.Msg.GetRestartSshHost()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	ldcCreate := database.CreateLDCParams{
 		Name:           sql.NullString{String: req.Msg.Name, Valid: req.Msg.Name != ""},
+		RestartSshHost: sql.NullString{String: req.Msg.RestartSshHost, Valid: req.Msg.RestartSshHost != ""},
 		Hostname:       sql.NullString{String: req.Msg.Hostname, Valid: req.Msg.Hostname != ""},
 		Ip:             sql.NullString{String: req.Msg.Ip, Valid: req.Msg.Ip != ""},
 		Enabled:        sql.NullBool{Bool: req.Msg.Enabled, Valid: true},
@@ -53,6 +57,7 @@ func (s *DuckAPIServer) GetLDCs(ctx context.Context, req *connect.Request[pb.Get
 			Id:             ldc.ID,
 			Name:           ldc.Name.String,
 			Hostname:       ldc.Hostname.String,
+			RestartSshHost: ldc.RestartSshHost.String,
 			Ip:             ldc.Ip.String,
 			Enabled:        ldc.Enabled.Bool,
 			GrpcPort:       ldc.GrpcPort.Int32,
@@ -99,6 +104,7 @@ func (s *DuckAPIServer) GetLDC(ctx context.Context, req *connect.Request[pb.GetL
 			Id:             ldc.ID,
 			Name:           ldc.Name.String,
 			Hostname:       ldc.Hostname.String,
+			RestartSshHost: ldc.RestartSshHost.String,
 			Ip:             ldc.Ip.String,
 			Enabled:        ldc.Enabled.Bool,
 			GrpcPort:       ldc.GrpcPort.Int32,
@@ -109,9 +115,13 @@ func (s *DuckAPIServer) GetLDC(ctx context.Context, req *connect.Request[pb.GetL
 }
 
 func (s *DuckAPIServer) UpdateLDC(ctx context.Context, req *connect.Request[pb.UpdateLDCRequest]) (*connect.Response[pb.UpdateLDCResponse], error) {
+	if err := validateRestartSSHHost(req.Msg.GetRestartSshHost()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	ldcUpdated := database.UpdateLDCParams{
 		ID:             req.Msg.Id,
 		Name:           sql.NullString{String: req.Msg.Name, Valid: req.Msg.Name != ""},
+		RestartSshHost: req.Msg.RestartSshHost,
 		Hostname:       sql.NullString{String: req.Msg.Hostname, Valid: req.Msg.Hostname != ""},
 		Ip:             sql.NullString{String: req.Msg.Ip, Valid: req.Msg.Ip != ""},
 		Enabled:        sql.NullBool{Bool: req.Msg.Enabled, Valid: true},

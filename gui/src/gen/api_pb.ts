@@ -355,6 +355,11 @@ export class GDC extends Message<GDC> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 12;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<GDC>) {
     super();
     proto3.util.initPartial(data, this);
@@ -374,6 +379,7 @@ export class GDC extends Message<GDC> {
     { no: 9, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 10, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 11, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 12, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GDC {
@@ -447,6 +453,11 @@ export class CreateGDCRequest extends Message<CreateGDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 11;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<CreateGDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -465,6 +476,7 @@ export class CreateGDCRequest extends Message<CreateGDCRequest> {
     { no: 8, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 9, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 10, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 11, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateGDCRequest {
@@ -728,6 +740,11 @@ export class UpdateGDCRequest extends Message<UpdateGDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: optional string restart_ssh_host = 12;
+   */
+  restartSshHost?: string;
+
   constructor(data?: PartialMessage<UpdateGDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -747,6 +764,7 @@ export class UpdateGDCRequest extends Message<UpdateGDCRequest> {
     { no: 9, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 10, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 11, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 12, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateGDCRequest {
@@ -1006,6 +1024,11 @@ export class LDC extends Message<LDC> {
    */
   equipments: Equipment[] = [];
 
+  /**
+   * @generated from field: string restart_ssh_host = 9;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<LDC>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1022,6 +1045,7 @@ export class LDC extends Message<LDC> {
     { no: 6, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 7, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 8, name: "equipments", kind: "message", T: Equipment, repeated: true },
+    { no: 9, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LDC {
@@ -1075,6 +1099,11 @@ export class CreateLDCRequest extends Message<CreateLDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 7;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<CreateLDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1089,6 +1118,7 @@ export class CreateLDCRequest extends Message<CreateLDCRequest> {
     { no: 4, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 5, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 6, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 7, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateLDCRequest {
@@ -1332,6 +1362,11 @@ export class UpdateLDCRequest extends Message<UpdateLDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: optional string restart_ssh_host = 8;
+   */
+  restartSshHost?: string;
+
   constructor(data?: PartialMessage<UpdateLDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1347,6 +1382,7 @@ export class UpdateLDCRequest extends Message<UpdateLDCRequest> {
     { no: 5, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 6, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 7, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 8, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateLDCRequest {

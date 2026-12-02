@@ -77,7 +77,7 @@ func (q *Queries) GetDisabledEquipments(ctx context.Context) ([]Equipment, error
 }
 
 const getDisabledGDCs = `-- name: GetDisabledGDCs :many
-SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode FROM gdcs WHERE enabled = 0
+SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode, restart_ssh_host FROM gdcs WHERE enabled = 0
 `
 
 func (q *Queries) GetDisabledGDCs(ctx context.Context) ([]Gdc, error) {
@@ -101,6 +101,7 @@ func (q *Queries) GetDisabledGDCs(ctx context.Context) ([]Gdc, error) {
 			&i.Enabled,
 			&i.Writeoutput,
 			&i.Decode,
+			&i.RestartSshHost,
 		); err != nil {
 			return nil, err
 		}
@@ -116,7 +117,7 @@ func (q *Queries) GetDisabledGDCs(ctx context.Context) ([]Gdc, error) {
 }
 
 const getDisabledLDCs = `-- name: GetDisabledLDCs :many
-SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled FROM ldcs WHERE enabled = 0
+SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled, restart_ssh_host FROM ldcs WHERE enabled = 0
 `
 
 func (q *Queries) GetDisabledLDCs(ctx context.Context) ([]Ldc, error) {
@@ -136,6 +137,7 @@ func (q *Queries) GetDisabledLDCs(ctx context.Context) ([]Ldc, error) {
 			&i.GrpcPort,
 			&i.PrometheusPort,
 			&i.Enabled,
+			&i.RestartSshHost,
 		); err != nil {
 			return nil, err
 		}
@@ -176,7 +178,7 @@ func (q *Queries) GetDuckParams(ctx context.Context) (Duckparam, error) {
 }
 
 const getGDCsWithoutWrite = `-- name: GetGDCsWithoutWrite :many
-SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode FROM gdcs WHERE writeOutput = 0
+SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode, restart_ssh_host FROM gdcs WHERE writeOutput = 0
 `
 
 func (q *Queries) GetGDCsWithoutWrite(ctx context.Context) ([]Gdc, error) {
@@ -200,6 +202,7 @@ func (q *Queries) GetGDCsWithoutWrite(ctx context.Context) ([]Gdc, error) {
 			&i.Enabled,
 			&i.Writeoutput,
 			&i.Decode,
+			&i.RestartSshHost,
 		); err != nil {
 			return nil, err
 		}

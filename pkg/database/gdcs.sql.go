@@ -13,8 +13,8 @@ import (
 const createGDC = `-- name: CreateGDC :execresult
 INSERT INTO gdcs (
     name, hostname, ip, port, datapath, enabled, 
-    writeOutput, decode, grpc_port, prometheus_port
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    writeOutput, decode, grpc_port, prometheus_port, restart_ssh_host
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateGDCParams struct {
@@ -28,6 +28,7 @@ type CreateGDCParams struct {
 	Decode         sql.NullBool   `db:"decode" json:"decode"`
 	GrpcPort       sql.NullInt32  `db:"grpc_port" json:"grpc_port"`
 	PrometheusPort sql.NullInt32  `db:"prometheus_port" json:"prometheus_port"`
+	RestartSshHost sql.NullString `db:"restart_ssh_host" json:"restart_ssh_host"`
 }
 
 func (q *Queries) CreateGDC(ctx context.Context, arg CreateGDCParams) (sql.Result, error) {
@@ -42,6 +43,7 @@ func (q *Queries) CreateGDC(ctx context.Context, arg CreateGDCParams) (sql.Resul
 		arg.Decode,
 		arg.GrpcPort,
 		arg.PrometheusPort,
+		arg.RestartSshHost,
 	)
 }
 
@@ -55,7 +57,7 @@ func (q *Queries) DeleteGDC(ctx context.Context, id int32) error {
 }
 
 const getGDC = `-- name: GetGDC :one
-SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode FROM gdcs WHERE id = ?
+SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode, restart_ssh_host FROM gdcs WHERE id = ?
 `
 
 func (q *Queries) GetGDC(ctx context.Context, id int32) (Gdc, error) {
@@ -73,12 +75,13 @@ func (q *Queries) GetGDC(ctx context.Context, id int32) (Gdc, error) {
 		&i.Enabled,
 		&i.Writeoutput,
 		&i.Decode,
+		&i.RestartSshHost,
 	)
 	return i, err
 }
 
 const listGDCs = `-- name: ListGDCs :many
-SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode FROM gdcs ORDER BY name
+SELECT id, name, hostname, ip, port, grpc_port, prometheus_port, datapath, enabled, writeoutput, decode, restart_ssh_host FROM gdcs ORDER BY name
 `
 
 func (q *Queries) ListGDCs(ctx context.Context) ([]Gdc, error) {
@@ -102,6 +105,7 @@ func (q *Queries) ListGDCs(ctx context.Context) ([]Gdc, error) {
 			&i.Enabled,
 			&i.Writeoutput,
 			&i.Decode,
+			&i.RestartSshHost,
 		); err != nil {
 			return nil, err
 		}
@@ -120,7 +124,8 @@ const updateGDC = `-- name: UpdateGDC :exec
 UPDATE gdcs 
 SET name = ?, hostname = ?, ip = ?, port = ?, 
     datapath = ?, enabled = ?, writeOutput = ?, 
-    decode = ?, grpc_port = ?, prometheus_port = ?
+    decode = ?, grpc_port = ?, prometheus_port = ?,
+    restart_ssh_host = NULLIF(COALESCE(?, restart_ssh_host), '')
 WHERE id = ?
 `
 
@@ -135,6 +140,7 @@ type UpdateGDCParams struct {
 	Decode         sql.NullBool   `db:"decode" json:"decode"`
 	GrpcPort       sql.NullInt32  `db:"grpc_port" json:"grpc_port"`
 	PrometheusPort sql.NullInt32  `db:"prometheus_port" json:"prometheus_port"`
+	RestartSshHost interface{}    `db:"restart_ssh_host" json:"restart_ssh_host"`
 	ID             int32          `db:"id" json:"id"`
 }
 
@@ -150,6 +156,7 @@ func (q *Queries) UpdateGDC(ctx context.Context, arg UpdateGDCParams) error {
 		arg.Decode,
 		arg.GrpcPort,
 		arg.PrometheusPort,
+		arg.RestartSshHost,
 		arg.ID,
 	)
 	return err

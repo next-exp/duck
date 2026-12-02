@@ -145,7 +145,7 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 		return nil, err
 	}
 	count := 0
-	add := func(name, role, host, ip string, port, serviceID int32, enabled bool) error {
+	add := func(name, role, host, sshHost, ip string, port, serviceID int32, enabled bool) error {
 		if current != nil {
 			worker, found := runWorkers[role+"/"+name]
 			if !found {
@@ -165,7 +165,13 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 		if name == "" || host == "" || ip == "" || port < 1 || port > 65535 {
 			return conflict("incomplete restart inventory for " + role + " " + name)
 		}
-		_, err := tx.ExecContext(ctx, "INSERT INTO serviceRestartTargets(operation_id,target_index,name,role,host,ip,port,detail) VALUES(?,?,?,?,?,?,?,'')", id, count, name, role, host, ip, port)
+		if err := validateRestartSSHHost(sshHost); err != nil {
+			return conflict(name + ": " + err.Error())
+		}
+		if sshHost == "" {
+			sshHost = host
+		}
+		_, err := tx.ExecContext(ctx, "INSERT INTO serviceRestartTargets(operation_id,target_index,name,role,host,ip,port,detail) VALUES(?,?,?,?,?,?,?,'')", id, count, name, role, sshHost, ip, port)
 		if err != nil {
 			return err
 		}
@@ -174,12 +180,12 @@ func (s *DuckAPIServer) reserveRestart(ctx context.Context, req *pb.RestartServi
 		return err
 	}
 	for _, g := range gdcs {
-		if err := add(g.Name.String, "gdc", g.Hostname.String, g.Ip.String, g.GrpcPort.Int32, g.ID, g.Enabled.Bool); err != nil {
+		if err := add(g.Name.String, "gdc", g.Hostname.String, g.RestartSshHost.String, g.Ip.String, g.GrpcPort.Int32, g.ID, g.Enabled.Bool); err != nil {
 			return nil, err
 		}
 	}
 	for _, l := range ldcs {
-		if err := add(l.Name.String, "ldc", l.Hostname.String, l.Ip.String, l.GrpcPort.Int32, l.ID, l.Enabled.Bool); err != nil {
+		if err := add(l.Name.String, "ldc", l.Hostname.String, l.RestartSshHost.String, l.Ip.String, l.GrpcPort.Int32, l.ID, l.Enabled.Bool); err != nil {
 			return nil, err
 		}
 	}

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS ldcs (
     ip VARCHAR(100),
     grpc_port INT,
     prometheus_port INT,
-    enabled BOOLEAN
+    enabled BOOLEAN,
+    restart_ssh_host VARCHAR(255)
 );
 
 CREATE TABLE IF NOT EXISTS gdcs (
@@ -50,7 +51,8 @@ CREATE TABLE IF NOT EXISTS gdcs (
     datapath VARCHAR(500),
     enabled BOOLEAN,
     writeOutput BOOLEAN,
-    decode BOOLEAN
+    decode BOOLEAN,
+    restart_ssh_host VARCHAR(255)
 );
 
 CREATE TABLE IF NOT EXISTS equipments (

@@ -109,6 +109,7 @@ message GDC {
   bool decode = 9;
   int32 grpc_port = 10;
   int32 prometheus_port = 11;
+  string restart_ssh_host = 12;
 }
 
 message CreateGDCRequest {
@@ -122,6 +123,7 @@ message CreateGDCRequest {
   bool decode = 8;
   int32 grpc_port = 9;
   int32 prometheus_port = 10;
+  string restart_ssh_host = 11;
 }
 
 message CreateGDCResponse {
@@ -153,6 +155,7 @@ message UpdateGDCRequest {
   bool decode = 9;
   int32 grpc_port = 10;
   int32 prometheus_port = 11;
+  optional string restart_ssh_host = 12;
 }
 
 message UpdateGDCResponse {
@@ -189,6 +192,7 @@ message LDC {
   int32 grpc_port = 6;
   int32 prometheus_port = 7;
   repeated Equipment equipments = 8;
+  string restart_ssh_host = 9;
 }
 
 message CreateLDCRequest {
@@ -198,6 +202,7 @@ message CreateLDCRequest {
   bool enabled = 4;
   int32 grpc_port = 5;
   int32 prometheus_port = 6;
+  string restart_ssh_host = 7;
 }
 
 message CreateLDCResponse {
@@ -225,6 +230,7 @@ message UpdateLDCRequest {
   bool enabled = 5;
   int32 grpc_port = 6;
   int32 prometheus_port = 7;
+  optional string restart_ssh_host = 8;
 }
 
 message UpdateLDCResponse {

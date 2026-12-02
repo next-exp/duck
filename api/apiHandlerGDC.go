@@ -6,15 +6,19 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	"github.com/jmbenlloch/next_duck/pkg/database"
+	pb "github.com/jmbenlloch/next_duck/rpc/api"
 )
 
 // ===== GDC Management =====
 
 func (s *DuckAPIServer) CreateGDC(ctx context.Context, req *connect.Request[pb.CreateGDCRequest]) (*connect.Response[pb.CreateGDCResponse], error) {
+	if err := validateRestartSSHHost(req.Msg.GetRestartSshHost()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	gdcCreate := database.CreateGDCParams{
 		Name:           sql.NullString{String: req.Msg.Name, Valid: req.Msg.Name != ""},
+		RestartSshHost: sql.NullString{String: req.Msg.RestartSshHost, Valid: req.Msg.RestartSshHost != ""},
 		Hostname:       sql.NullString{String: req.Msg.Hostname, Valid: req.Msg.Hostname != ""},
 		Ip:             sql.NullString{String: req.Msg.Ip, Valid: req.Msg.Ip != ""},
 		Port:           sql.NullInt32{Int32: req.Msg.Port, Valid: true},
@@ -49,6 +53,7 @@ func (s *DuckAPIServer) GetGDCs(ctx context.Context, req *connect.Request[pb.Get
 			Id:             gdc.ID,
 			Name:           gdc.Name.String,
 			Hostname:       gdc.Hostname.String,
+			RestartSshHost: gdc.RestartSshHost.String,
 			Ip:             gdc.Ip.String,
 			Port:           gdc.Port.Int32,
 			Datapath:       gdc.Datapath.String,
@@ -79,6 +84,7 @@ func (s *DuckAPIServer) GetGDC(ctx context.Context, req *connect.Request[pb.GetG
 			Id:             gdc.ID,
 			Name:           gdc.Name.String,
 			Hostname:       gdc.Hostname.String,
+			RestartSshHost: gdc.RestartSshHost.String,
 			Ip:             gdc.Ip.String,
 			Port:           gdc.Port.Int32,
 			Datapath:       gdc.Datapath.String,
@@ -92,9 +98,13 @@ func (s *DuckAPIServer) GetGDC(ctx context.Context, req *connect.Request[pb.GetG
 }
 
 func (s *DuckAPIServer) UpdateGDC(ctx context.Context, req *connect.Request[pb.UpdateGDCRequest]) (*connect.Response[pb.UpdateGDCResponse], error) {
+	if err := validateRestartSSHHost(req.Msg.GetRestartSshHost()); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	gdcUpdated := database.UpdateGDCParams{
 		ID:             req.Msg.Id,
 		Name:           sql.NullString{String: req.Msg.Name, Valid: req.Msg.Name != ""},
+		RestartSshHost: req.Msg.RestartSshHost,
 		Hostname:       sql.NullString{String: req.Msg.Hostname, Valid: req.Msg.Hostname != ""},
 		Ip:             sql.NullString{String: req.Msg.Ip, Valid: req.Msg.Ip != ""},
 		Port:           sql.NullInt32{Int32: req.Msg.Port, Valid: true},

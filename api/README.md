@@ -426,8 +426,8 @@ it is not a database or end-to-end latency measurement.
 
 ### Restarting acquisition services
 
-Apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration and before running this API on an existing database. New schemas include the restart target and event tables.
-If you ran an earlier draft of this restart feature, stop the API controllers and reapply the migration before starting the updated controllers. It restores the reservation for a latest restart that timed out while waiting for a replacement.
+On an existing database, apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration, then apply `database/migrations/20261202_worker_restart_hosts.sql` before starting the updated services. Fresh schemas include both migrations.
+If you ran an earlier draft of this restart feature, stop the API controllers and reapply the service restarts migration before starting the updated controllers. It restores the reservation for a latest restart that timed out while waiting for a replacement.
 
 `RestartServices` reserves run control in MySQL and returns an operation ID. Clients can supply a UUID `request_id` for retries and the displayed `expected_idle_revision` to reject a stale click. A fresh client reads `GetRunControlState` to discover the current phase and per-target progress. `GetOperation` retrieves an earlier result by ID.
 
@@ -436,6 +436,17 @@ The frontend enables **Restart services** when run control advertises the `resta
 While a restart is pending, new runs and duplicate restarts are blocked. Preflight checks each enabled target, or the original workers of the run being recovered. A reachable worker must be idle and unowned or belong to that specific run. For an unreachable Docker worker, the API can restart a single stopped container. With explicit recovery confirmation it can also restart a running container with an unresponsive RPC endpoint. In that case the API records Docker's container start time and verifies it changed before accepting the replacement.
 
 The Messages log includes timestamped entries for each worker transition and the overall result. Reloading the frontend restores the latest restart from its MySQL event journal.
+
+Set **Restart SSH host** in the GDC or LDC configuration when the worker hostname differs from the machine running Docker. This optional field is stored in `gdcs.restart_ssh_host` or `ldcs.restart_ssh_host`. An empty field uses the worker hostname. Worker registration still uses the configured worker identity, and readiness checks use the worker IP and gRPC port. The API records the SSH destination when it accepts a restart, so later configuration edits apply to the next restart.
+
+| Deployment | Worker hostnames | Restart SSH host |
+| --- | --- | --- |
+| DEMO | `gdc1demo`, `ldc1demo` | `ldc1petalo.ific.uv.es` |
+| HDDemo | `gdc1hddemo`, `ldc1hddemo` | `hddemodaq` |
+| HDDemo | `gdc2hddemo`, `ldc2hddemo` | `hddemodaq2` |
+| NEXT100 | Workers already reachable by hostname | Leave empty |
+
+Use the same SSH destination for workers on the same machine and pin that host's key in the API controller's `known_hosts`.
 
 Up to three SSH hosts restart concurrently. Workers with the same configured SSH hostname restart sequentially, even when their RPC addresses differ. Each replacement must report the expected name and role, an initialized state, no run owner and a new idle slot.
 

@@ -343,24 +343,51 @@ func TestDurableServiceRestart(t *testing.T) {
 	// Two RPC addresses share an SSH destination. Lose the first acknowledgement
 	// and keep its original worker alive past the full verification window.
 	ldc, _ := restartFixtureAt(t, "ldc", "127.0.0.2")
-	_, err = db.ExecContext(ctx, "INSERT INTO ldcs(name,hostname,ip,grpc_port,enabled) VALUES(?,?,?,?,1)", ldc.name, ldc.host, ldc.ip, ldc.port)
+	const sshHost = "demo-daq"
+	gdcs, err := s.GetGDCs(ctx, connect.NewRequest(&pb.GetGDCsRequest{}))
+	require.NoError(t, err)
+	require.Len(t, gdcs.Msg.Gdcs, 1)
+	require.Empty(t, gdcs.Msg.Gdcs[0].RestartSshHost)
+	route := sshHost
+	gdcUpdate := &pb.UpdateGDCRequest{Id: gdcs.Msg.Gdcs[0].Id, Name: target.name, Hostname: "gdc1demo", Ip: target.ip, GrpcPort: target.port, Enabled: true, RestartSshHost: &route}
+	_, err = s.UpdateGDC(ctx, connect.NewRequest(gdcUpdate))
+	require.NoError(t, err)
+	_, err = s.CreateLDC(ctx, connect.NewRequest(&pb.CreateLDCRequest{Name: ldc.name, Hostname: "ldc1demo", Ip: ldc.ip, GrpcPort: ldc.port, Enabled: true, RestartSshHost: sshHost}))
 	require.NoError(t, err)
 	defer func() {
 		_, err := db.Exec("DELETE FROM ldcs WHERE name=? AND grpc_port=?", ldc.name, ldc.port)
 		require.NoError(t, err)
 	}()
+	ldcs, err := other.GetLDCs(ctx, connect.NewRequest(&pb.GetLDCsRequest{}))
+	require.NoError(t, err)
+	require.Len(t, ldcs.Msg.Ldcs, 1)
+	require.Equal(t, "ldc1demo", ldcs.Msg.Ldcs[0].Hostname)
+	require.Equal(t, sshHost, ldcs.Msg.Ldcs[0].RestartSshHost)
+	// An update from a client that omits the management field preserves it.
+	gdcUpdate.RestartSshHost = nil
+	_, err = other.UpdateGDC(ctx, connect.NewRequest(gdcUpdate))
+	require.NoError(t, err)
 	lostReply := connect.NewRequest(&pb.RestartServicesRequest{RequestId: uuid.NewString()})
 	r, err = s.RestartServices(ctx, lostReply)
 	require.NoError(t, err)
 	ids = append(ids, r.Msg.OperationId)
+	// Clearing the route affects future operations, including after a controller switch.
+	route = ""
+	gdcUpdate.RestartSshHost = &route
+	_, err = other.UpdateGDC(ctx, connect.NewRequest(gdcUpdate))
+	require.NoError(t, err)
+	gdc, err := other.GetGDC(ctx, connect.NewRequest(&pb.GetGDCRequest{Id: gdcUpdate.Id}))
+	require.NoError(t, err)
+	require.Empty(t, gdc.Msg.Gdc.RestartSshHost)
+	require.Equal(t, "gdc1demo", gdc.Msg.Gdc.Hostname)
 	commands := make(chan string, 2)
-	s.restartRemote = func(_ context.Context, _, cmd string) (string, error) {
-		commands <- cmd
+	s.restartRemote = func(_ context.Context, host, cmd string) (string, error) {
+		commands <- host + " " + cmd
 		return "", errors.New("lost SSH acknowledgement")
 	}
 	require.NoError(t, s.advance(ctx))
 	require.Len(t, commands, 1)
-	require.Equal(t, composeProject+" restart gdc", <-commands)
+	require.Equal(t, sshHost+" "+composeProject+" restart gdc", <-commands)
 	require.NoError(t, other.advance(ctx))
 	pending, err := other.GetRunControlState(ctx, connect.NewRequest(&pb.StateQuery{}))
 	require.NoError(t, err)
@@ -369,6 +396,8 @@ func TestDurableServiceRestart(t *testing.T) {
 	require.Equal(t, "accepted", pending.Msg.LatestOperation.Outcome)
 	targets := pending.Msg.LatestOperation.RestartTargets
 	require.Len(t, targets, 2)
+	require.Equal(t, sshHost, targets[0].Host)
+	require.Equal(t, sshHost, targets[1].Host)
 	require.Equal(t, "unconfirmed", targets[0].State)
 	require.Equal(t, "skipped", targets[1].State)
 	registry := prometheus.NewRegistry()
@@ -499,6 +528,8 @@ func TestRestartDuringRunCleanup(t *testing.T) {
 	before, err := s.GetRunControlState(ctx, connect.NewRequest(&pb.StateQuery{}))
 	require.NoError(t, err)
 	require.Contains(t, before.Msg.Actions, "restart")
+	_, err = db.ExecContext(ctx, "UPDATE gdcs SET restart_ssh_host='cleanup-host' WHERE id=?", gdc)
+	require.NoError(t, err)
 	accepted, err := s.RestartServices(ctx, req)
 	require.NoError(t, err)
 	restartID = accepted.Msg.OperationId
@@ -506,7 +537,14 @@ func TestRestartDuringRunCleanup(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "restarting", during.Phase)
 	require.Empty(t, during.Actions)
-	s.restartRemote = func(context.Context, string, string) (string, error) { w.reboot(); return "", nil }
+	require.Equal(t, "cleanup-host", during.LatestOperation.RestartTargets[0].Host)
+	s.restartRemote = func(_ context.Context, host, _ string) (string, error) {
+		if host != "cleanup-host" {
+			return "", fmt.Errorf("unexpected SSH host %s", host)
+		}
+		w.reboot()
+		return "", nil
+	}
 	require.NoError(t, s.advance(ctx))
 	op, err := s.GetOperation(ctx, connect.NewRequest(&pb.OperationQuery{RequestId: restartID}))
 	require.NoError(t, err)

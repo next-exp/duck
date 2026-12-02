@@ -32,7 +32,8 @@ create table ldcs (
      ip VARCHAR(100),
      grpc_port int,
      prometheus_port int,
-     enabled BOOLEAN);
+     enabled BOOLEAN,
+     restart_ssh_host VARCHAR(255));
 
 create table gdcs ( 
 	id int primary key auto_increment not null,
@@ -45,7 +46,8 @@ create table gdcs (
      datapath VARCHAR(500),
      enabled BOOLEAN,
      writeOutput BOOLEAN,
-     decode BOOLEAN);
+     decode BOOLEAN,
+     restart_ssh_host VARCHAR(255));
 
 create table equipments ( 
 	id int primary key auto_increment not null,

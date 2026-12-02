@@ -388,6 +388,7 @@ type GDC struct {
 	Decode         bool                   `protobuf:"varint,9,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,10,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,11,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,12,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -499,6 +500,13 @@ func (x *GDC) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *GDC) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateGDCRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -511,6 +519,7 @@ type CreateGDCRequest struct {
 	Decode         bool                   `protobuf:"varint,8,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,9,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,10,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,11,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -613,6 +622,13 @@ func (x *CreateGDCRequest) GetPrometheusPort() int32 {
 		return x.PrometheusPort
 	}
 	return 0
+}
+
+func (x *CreateGDCRequest) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
 }
 
 type CreateGDCResponse struct {
@@ -848,6 +864,7 @@ type UpdateGDCRequest struct {
 	Decode         bool                   `protobuf:"varint,9,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,10,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,11,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost *string                `protobuf:"bytes,12,opt,name=restart_ssh_host,json=restartSshHost,proto3,oneof" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -957,6 +974,13 @@ func (x *UpdateGDCRequest) GetPrometheusPort() int32 {
 		return x.PrometheusPort
 	}
 	return 0
+}
+
+func (x *UpdateGDCRequest) GetRestartSshHost() string {
+	if x != nil && x.RestartSshHost != nil {
+		return *x.RestartSshHost
+	}
+	return ""
 }
 
 type UpdateGDCResponse struct {
@@ -1209,6 +1233,7 @@ type LDC struct {
 	GrpcPort       int32                  `protobuf:"varint,6,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,7,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
 	Equipments     []*Equipment           `protobuf:"bytes,8,rep,name=equipments,proto3" json:"equipments,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,9,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1299,6 +1324,13 @@ func (x *LDC) GetEquipments() []*Equipment {
 	return nil
 }
 
+func (x *LDC) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateLDCRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1307,6 +1339,7 @@ type CreateLDCRequest struct {
 	Enabled        bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,5,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,6,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,7,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1381,6 +1414,13 @@ func (x *CreateLDCRequest) GetPrometheusPort() int32 {
 		return x.PrometheusPort
 	}
 	return 0
+}
+
+func (x *CreateLDCRequest) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
 }
 
 type CreateLDCResponse struct {
@@ -1612,6 +1652,7 @@ type UpdateLDCRequest struct {
 	Enabled        bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,6,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,7,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost *string                `protobuf:"bytes,8,opt,name=restart_ssh_host,json=restartSshHost,proto3,oneof" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1693,6 +1734,13 @@ func (x *UpdateLDCRequest) GetPrometheusPort() int32 {
 		return x.PrometheusPort
 	}
 	return 0
+}
+
+func (x *UpdateLDCRequest) GetRestartSshHost() string {
+	if x != nil && x.RestartSshHost != nil {
+		return *x.RestartSshHost
+	}
+	return ""
 }
 
 type UpdateLDCResponse struct {
@@ -4510,7 +4558,7 @@ const file_api_proto_rawDesc = "" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12\x14\n" +
 	"\x05state\x18\x04 \x01(\tR\x05state\x12\x16\n" +
-	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xa0\x02\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xca\x02\n" +
 	"\x03GDC\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4523,7 +4571,8 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\t \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\n" +
 	" \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\"\x9d\x02\n" +
+	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\f \x01(\tR\x0erestartSshHost\"\xc7\x02\n" +
 	"\x10CreateGDCRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
@@ -4535,7 +4584,8 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\b \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\t \x01(\x05R\bgrpcPort\x12'\n" +
 	"\x0fprometheus_port\x18\n" +
-	" \x01(\x05R\x0eprometheusPort\"G\n" +
+	" \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\v \x01(\tR\x0erestartSshHost\"G\n" +
 	"\x11CreateGDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\x10\n" +
@@ -4545,7 +4595,7 @@ const file_api_proto_rawDesc = "" +
 	"\rGetGDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\"3\n" +
 	"\x0eGetGDCResponse\x12!\n" +
-	"\x03gdc\x18\x01 \x01(\v2\x0f.apiService.GDCR\x03gdc\"\xad\x02\n" +
+	"\x03gdc\x18\x01 \x01(\v2\x0f.apiService.GDCR\x03gdc\"\xf1\x02\n" +
 	"\x10UpdateGDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4558,7 +4608,9 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\t \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\n" +
 	" \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\x12-\n" +
+	"\x10restart_ssh_host\x18\f \x01(\tH\x00R\x0erestartSshHost\x88\x01\x01B\x13\n" +
+	"\x11_restart_ssh_host\"G\n" +
 	"\x11UpdateGDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\"\n" +
@@ -4574,7 +4626,7 @@ const file_api_proto_rawDesc = "" +
 	"\ahost_ip\x18\x04 \x01(\tR\x06hostIp\x12\x1b\n" +
 	"\thost_port\x18\x05 \x01(\x05R\bhostPort\x12\x15\n" +
 	"\x06ldc_id\x18\x06 \x01(\x05R\x05ldcId\x12\x18\n" +
-	"\aenabled\x18\a \x01(\bR\aenabled\"\xec\x01\n" +
+	"\aenabled\x18\a \x01(\bR\aenabled\"\x96\x02\n" +
 	"\x03LDC\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4585,14 +4637,16 @@ const file_api_proto_rawDesc = "" +
 	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\x125\n" +
 	"\n" +
 	"equipments\x18\b \x03(\v2\x15.apiService.EquipmentR\n" +
-	"equipments\"\xb2\x01\n" +
+	"equipments\x12(\n" +
+	"\x10restart_ssh_host\x18\t \x01(\tR\x0erestartSshHost\"\xdc\x01\n" +
 	"\x10CreateLDCRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
 	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x18\n" +
 	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1b\n" +
 	"\tgrpc_port\x18\x05 \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\x06 \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\x06 \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\a \x01(\tR\x0erestartSshHost\"G\n" +
 	"\x11CreateLDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\x10\n" +
@@ -4602,7 +4656,7 @@ const file_api_proto_rawDesc = "" +
 	"\rGetLDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\"3\n" +
 	"\x0eGetLDCResponse\x12!\n" +
-	"\x03ldc\x18\x01 \x01(\v2\x0f.apiService.LDCR\x03ldc\"\xc2\x01\n" +
+	"\x03ldc\x18\x01 \x01(\v2\x0f.apiService.LDCR\x03ldc\"\x86\x02\n" +
 	"\x10UpdateLDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4610,7 +4664,9 @@ const file_api_proto_rawDesc = "" +
 	"\x02ip\x18\x04 \x01(\tR\x02ip\x12\x18\n" +
 	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x1b\n" +
 	"\tgrpc_port\x18\x06 \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\x12-\n" +
+	"\x10restart_ssh_host\x18\b \x01(\tH\x00R\x0erestartSshHost\x88\x01\x01B\x13\n" +
+	"\x11_restart_ssh_host\"G\n" +
 	"\x11UpdateLDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\"\n" +
@@ -5050,6 +5106,8 @@ func file_api_proto_init() {
 	if File_api_proto != nil {
 		return
 	}
+	file_api_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_proto_msgTypes[25].OneofWrappers = []any{}
 	file_api_proto_msgTypes[72].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

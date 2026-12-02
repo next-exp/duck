@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +34,34 @@ type restartTarget struct {
 }
 type remoteCommand func(context.Context, string, string) (string, error)
 type saveTarget func(restartTarget, string, string) error
+
+var restartHostLabel = regexp.MustCompile(`^[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?$`)
+
+func validateRestartSSHHost(host string) error {
+	if host == "" {
+		return nil
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && ip.Zone() == "" {
+		return nil
+	}
+	name := strings.TrimSuffix(host, ".")
+	if len(name) > 253 {
+		return errors.New("restart_ssh_host exceeds the DNS hostname length limit")
+	}
+	for _, label := range strings.Split(name, ".") {
+		if !restartHostLabel.MatchString(label) {
+			return errors.New("restart_ssh_host must be a hostname or IP address")
+		}
+	}
+	return nil
+}
+
+func restartHostKey(host string) string {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Unmap().String()
+	}
+	return strings.ToLower(strings.TrimSuffix(host, "."))
+}
 
 func (t restartTarget) inspect(ctx context.Context) (*worker.WorkerObservation, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -209,7 +239,7 @@ func restartFleet(ctx context.Context, targets []restartTarget, save saveTarget,
 	}
 	byHost := make(map[string][]restartTarget)
 	for _, t := range targets {
-		host := strings.ToLower(strings.TrimSuffix(t.host, "."))
+		host := restartHostKey(t.host)
 		byHost[host] = append(byHost[host], t)
 	}
 	var wg sync.WaitGroup
