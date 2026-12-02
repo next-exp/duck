@@ -12,8 +12,8 @@ import (
 
 const createLDC = `-- name: CreateLDC :execresult
 INSERT INTO ldcs (
-    name, hostname, ip, enabled, grpc_port, prometheus_port
-) VALUES (?, ?, ?, ?, ?, ?)
+    name, hostname, ip, enabled, grpc_port, prometheus_port, restart_ssh_host
+) VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateLDCParams struct {
@@ -23,6 +23,7 @@ type CreateLDCParams struct {
 	Enabled        sql.NullBool   `db:"enabled" json:"enabled"`
 	GrpcPort       sql.NullInt32  `db:"grpc_port" json:"grpc_port"`
 	PrometheusPort sql.NullInt32  `db:"prometheus_port" json:"prometheus_port"`
+	RestartSshHost sql.NullString `db:"restart_ssh_host" json:"restart_ssh_host"`
 }
 
 func (q *Queries) CreateLDC(ctx context.Context, arg CreateLDCParams) (sql.Result, error) {
@@ -33,6 +34,7 @@ func (q *Queries) CreateLDC(ctx context.Context, arg CreateLDCParams) (sql.Resul
 		arg.Enabled,
 		arg.GrpcPort,
 		arg.PrometheusPort,
+		arg.RestartSshHost,
 	)
 }
 
@@ -46,7 +48,7 @@ func (q *Queries) DeleteLDC(ctx context.Context, id int32) error {
 }
 
 const getLDC = `-- name: GetLDC :one
-SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled FROM ldcs WHERE id = ?
+SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled, restart_ssh_host FROM ldcs WHERE id = ?
 `
 
 func (q *Queries) GetLDC(ctx context.Context, id int32) (Ldc, error) {
@@ -60,12 +62,13 @@ func (q *Queries) GetLDC(ctx context.Context, id int32) (Ldc, error) {
 		&i.GrpcPort,
 		&i.PrometheusPort,
 		&i.Enabled,
+		&i.RestartSshHost,
 	)
 	return i, err
 }
 
 const listLDCs = `-- name: ListLDCs :many
-SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled FROM ldcs ORDER BY name
+SELECT id, name, hostname, ip, grpc_port, prometheus_port, enabled, restart_ssh_host FROM ldcs ORDER BY name
 `
 
 func (q *Queries) ListLDCs(ctx context.Context) ([]Ldc, error) {
@@ -85,6 +88,7 @@ func (q *Queries) ListLDCs(ctx context.Context) ([]Ldc, error) {
 			&i.GrpcPort,
 			&i.PrometheusPort,
 			&i.Enabled,
+			&i.RestartSshHost,
 		); err != nil {
 			return nil, err
 		}
@@ -102,7 +106,8 @@ func (q *Queries) ListLDCs(ctx context.Context) ([]Ldc, error) {
 const updateLDC = `-- name: UpdateLDC :exec
 UPDATE ldcs 
 SET name = ?, hostname = ?, ip = ?, enabled = ?, 
-    grpc_port = ?, prometheus_port = ?
+    grpc_port = ?, prometheus_port = ?,
+    restart_ssh_host = NULLIF(COALESCE(?, restart_ssh_host), '')
 WHERE id = ?
 `
 
@@ -113,6 +118,7 @@ type UpdateLDCParams struct {
 	Enabled        sql.NullBool   `db:"enabled" json:"enabled"`
 	GrpcPort       sql.NullInt32  `db:"grpc_port" json:"grpc_port"`
 	PrometheusPort sql.NullInt32  `db:"prometheus_port" json:"prometheus_port"`
+	RestartSshHost interface{}    `db:"restart_ssh_host" json:"restart_ssh_host"`
 	ID             int32          `db:"id" json:"id"`
 }
 
@@ -124,6 +130,7 @@ func (q *Queries) UpdateLDC(ctx context.Context, arg UpdateLDCParams) error {
 		arg.Enabled,
 		arg.GrpcPort,
 		arg.PrometheusPort,
+		arg.RestartSshHost,
 		arg.ID,
 	)
 	return err

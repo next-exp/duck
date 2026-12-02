@@ -84,43 +84,8 @@ func TestGetProcessStates(t *testing.T) {
 	assert.Equal(t, 2, mockRPC.GetStateCalledCount(), "GetProcessStates should get states from both LDCs and GDCs")
 }
 
-// ===== RestartServices Handler Tests =====
-
-func TestRestartServices(t *testing.T) {
-	mockQuerier := mocks.NewQuerier(t)
-	mockRPC := &MockRPCClient{}
-
-	server := NewDuckAPIServerWithMocks(mockQuerier, mockRPC, "test_config.yml", "test_token", false)
-	logger = duck.NewDuckLogger("test", nil, 0)
-
-	req := connect.NewRequest(&pb.RestartServicesRequest{})
-
-	// Execute
-	resp, err := server.RestartServices(context.Background(), req)
-
-	// Assert
-	require.NoError(t, err)
-	assert.NotNil(t, resp)
-	assert.True(t, resp.Msg.Success)
-	assert.Equal(t, "restarting services", resp.Msg.Message)
-}
-
-func TestRestartServices_WithConfig(t *testing.T) {
-	mockQuerier := mocks.NewQuerier(t)
-	mockRPC := &MockRPCClient{}
-
-	// Create server with specific config file
-	server := NewDuckAPIServerWithMocks(mockQuerier, mockRPC, "specific_config.yml", "test_token", false)
-	logger = duck.NewDuckLogger("test", nil, 0)
-
-	req := connect.NewRequest(&pb.RestartServicesRequest{})
-
-	// Execute
-	resp, err := server.RestartServices(context.Background(), req)
-
-	// Assert
-	require.NoError(t, err)
-	assert.NotNil(t, resp)
-	assert.True(t, resp.Msg.Success)
-	assert.Equal(t, "restarting services", resp.Msg.Message)
+func TestRestartServicesRequiresDurableStore(t *testing.T) {
+	server := NewDuckAPIServerWithMocks(mocks.NewQuerier(t), &MockRPCClient{}, "", "", false)
+	_, err := server.RestartServices(context.Background(), connect.NewRequest(&pb.RestartServicesRequest{}))
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { ref } from "vue";
 import type { Ref } from "vue";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -30,7 +30,7 @@ const showDebug: Ref<boolean> = ref(false)
 <template>
   <div class="bg-slate-300 rounded-lg md:w-2/3 mx-auto p-2">
     <h2 class="text-xl font-bold m-4">Messages</h2>
-    <div class="bg-gray-200 rounded-lg m-1 md:m-4 overflow-scroll">
+    <div role="log" aria-label="Messages" class="bg-gray-200 rounded-lg m-1 md:m-4 overflow-scroll">
       <p v-for="message in [...messages].reverse()" class="mx-2 my-1 whitespace-pre-wrap" :class="{ 'text-red-600': message.type == 'error' }">{{
         parseDates(message.timestamp,
           true) }} - {{ message.type }} {{ message.host }}: {{ message.value }}

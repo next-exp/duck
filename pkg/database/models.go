@@ -6,6 +6,7 @@ package database
 
 import (
 	"database/sql"
+	"encoding/json"
 	"time"
 )
 
@@ -90,6 +91,7 @@ type Gdc struct {
 	Enabled        sql.NullBool   `db:"enabled" json:"enabled"`
 	Writeoutput    sql.NullBool   `db:"writeoutput" json:"writeoutput"`
 	Decode         sql.NullBool   `db:"decode" json:"decode"`
+	RestartSshHost sql.NullString `db:"restart_ssh_host" json:"restart_ssh_host"`
 }
 
 type Ldc struct {
@@ -100,6 +102,7 @@ type Ldc struct {
 	GrpcPort       sql.NullInt32  `db:"grpc_port" json:"grpc_port"`
 	PrometheusPort sql.NullInt32  `db:"prometheus_port" json:"prometheus_port"`
 	Enabled        sql.NullBool   `db:"enabled" json:"enabled"`
+	RestartSshHost sql.NullString `db:"restart_ssh_host" json:"restart_ssh_host"`
 }
 
 type Rate struct {
@@ -129,6 +132,47 @@ type Run struct {
 	ID    int32        `db:"id" json:"id"`
 	Start sql.NullTime `db:"start" json:"start"`
 	Stop  sql.NullTime `db:"stop" json:"stop"`
+}
+
+type Runcontrol struct {
+	ID             int8   `db:"id" json:"id"`
+	Revision       string `db:"revision" json:"revision"`
+	ActiveInstance string `db:"active_instance" json:"active_instance"`
+	LatestRequest  string `db:"latest_request" json:"latest_request"`
+}
+
+type Runinstance struct {
+	Instance  string          `db:"instance" json:"instance"`
+	RunNumber int32           `db:"run_number" json:"run_number"`
+	Record    json.RawMessage `db:"record" json:"record"`
+}
+
+type Runoperation struct {
+	RequestID      string          `db:"request_id" json:"request_id"`
+	PreconditionID string          `db:"precondition_id" json:"precondition_id"`
+	Record         json.RawMessage `db:"record" json:"record"`
+}
+
+type Servicerestartevent struct {
+	OperationID            string `db:"operation_id" json:"operation_id"`
+	TargetIndex            int32  `db:"target_index" json:"target_index"`
+	State                  string `db:"state" json:"state"`
+	AtUtc                  string `db:"at_utc" json:"at_utc"`
+	Detail                 string `db:"detail" json:"detail"`
+	PreviousContainerStart string `db:"previous_container_start" json:"previous_container_start"`
+}
+
+type Servicerestarttarget struct {
+	OperationID  string `db:"operation_id" json:"operation_id"`
+	TargetIndex  int32  `db:"target_index" json:"target_index"`
+	Name         string `db:"name" json:"name"`
+	Role         string `db:"role" json:"role"`
+	Host         string `db:"host" json:"host"`
+	Ip           string `db:"ip" json:"ip"`
+	Port         int32  `db:"port" json:"port"`
+	State        string `db:"state" json:"state"`
+	PreviousSlot string `db:"previous_slot" json:"previous_slot"`
+	Detail       string `db:"detail" json:"detail"`
 }
 
 type Simulatorparam struct {

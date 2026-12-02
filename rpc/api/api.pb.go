@@ -171,9 +171,14 @@ func (x *GetProcessStatesResponse) GetMessage() string {
 }
 
 type RestartServicesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	RequestId            string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedIdleRevision string                 `protobuf:"bytes,2,opt,name=expected_idle_revision,json=expectedIdleRevision,proto3" json:"expected_idle_revision,omitempty"`
+	// Recovery of an active run must name the exact failing or stopping instance.
+	ExpectedRunInstanceId string `protobuf:"bytes,3,opt,name=expected_run_instance_id,json=expectedRunInstanceId,proto3" json:"expected_run_instance_id,omitempty"`
+	RecoverUnresponsive   bool   `protobuf:"varint,4,opt,name=recover_unresponsive,json=recoverUnresponsive,proto3" json:"recover_unresponsive,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *RestartServicesRequest) Reset() {
@@ -206,8 +211,37 @@ func (*RestartServicesRequest) Descriptor() ([]byte, []int) {
 	return file_api_proto_rawDescGZIP(), []int{3}
 }
 
+func (x *RestartServicesRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *RestartServicesRequest) GetExpectedIdleRevision() string {
+	if x != nil {
+		return x.ExpectedIdleRevision
+	}
+	return ""
+}
+
+func (x *RestartServicesRequest) GetExpectedRunInstanceId() string {
+	if x != nil {
+		return x.ExpectedRunInstanceId
+	}
+	return ""
+}
+
+func (x *RestartServicesRequest) GetRecoverUnresponsive() bool {
+	if x != nil {
+		return x.RecoverUnresponsive
+	}
+	return false
+}
+
 type RestartServicesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,3,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
 	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -244,6 +278,13 @@ func (*RestartServicesResponse) Descriptor() ([]byte, []int) {
 	return file_api_proto_rawDescGZIP(), []int{4}
 }
 
+func (x *RestartServicesResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
 func (x *RestartServicesResponse) GetSuccess() bool {
 	if x != nil {
 		return x.Success
@@ -254,6 +295,82 @@ func (x *RestartServicesResponse) GetSuccess() bool {
 func (x *RestartServicesResponse) GetMessage() string {
 	if x != nil {
 		return x.Message
+	}
+	return ""
+}
+
+type RestartTargetStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Host          string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	Detail        string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RestartTargetStatus) Reset() {
+	*x = RestartTargetStatus{}
+	mi := &file_api_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RestartTargetStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RestartTargetStatus) ProtoMessage() {}
+
+func (x *RestartTargetStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RestartTargetStatus.ProtoReflect.Descriptor instead.
+func (*RestartTargetStatus) Descriptor() ([]byte, []int) {
+	return file_api_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RestartTargetStatus) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RestartTargetStatus) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *RestartTargetStatus) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *RestartTargetStatus) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *RestartTargetStatus) GetDetail() string {
+	if x != nil {
+		return x.Detail
 	}
 	return ""
 }
@@ -271,13 +388,14 @@ type GDC struct {
 	Decode         bool                   `protobuf:"varint,9,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,10,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,11,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,12,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GDC) Reset() {
 	*x = GDC{}
-	mi := &file_api_proto_msgTypes[5]
+	mi := &file_api_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -289,7 +407,7 @@ func (x *GDC) String() string {
 func (*GDC) ProtoMessage() {}
 
 func (x *GDC) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[5]
+	mi := &file_api_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +420,7 @@ func (x *GDC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GDC.ProtoReflect.Descriptor instead.
 func (*GDC) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{5}
+	return file_api_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GDC) GetId() int32 {
@@ -382,6 +500,13 @@ func (x *GDC) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *GDC) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateGDCRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -394,13 +519,14 @@ type CreateGDCRequest struct {
 	Decode         bool                   `protobuf:"varint,8,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,9,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,10,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,11,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateGDCRequest) Reset() {
 	*x = CreateGDCRequest{}
-	mi := &file_api_proto_msgTypes[6]
+	mi := &file_api_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -412,7 +538,7 @@ func (x *CreateGDCRequest) String() string {
 func (*CreateGDCRequest) ProtoMessage() {}
 
 func (x *CreateGDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[6]
+	mi := &file_api_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -425,7 +551,7 @@ func (x *CreateGDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGDCRequest.ProtoReflect.Descriptor instead.
 func (*CreateGDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{6}
+	return file_api_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateGDCRequest) GetName() string {
@@ -498,6 +624,13 @@ func (x *CreateGDCRequest) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *CreateGDCRequest) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateGDCResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -508,7 +641,7 @@ type CreateGDCResponse struct {
 
 func (x *CreateGDCResponse) Reset() {
 	*x = CreateGDCResponse{}
-	mi := &file_api_proto_msgTypes[7]
+	mi := &file_api_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +653,7 @@ func (x *CreateGDCResponse) String() string {
 func (*CreateGDCResponse) ProtoMessage() {}
 
 func (x *CreateGDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[7]
+	mi := &file_api_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +666,7 @@ func (x *CreateGDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGDCResponse.ProtoReflect.Descriptor instead.
 func (*CreateGDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateGDCResponse) GetSuccess() bool {
@@ -558,7 +691,7 @@ type GetGDCsRequest struct {
 
 func (x *GetGDCsRequest) Reset() {
 	*x = GetGDCsRequest{}
-	mi := &file_api_proto_msgTypes[8]
+	mi := &file_api_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -570,7 +703,7 @@ func (x *GetGDCsRequest) String() string {
 func (*GetGDCsRequest) ProtoMessage() {}
 
 func (x *GetGDCsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[8]
+	mi := &file_api_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -583,7 +716,7 @@ func (x *GetGDCsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGDCsRequest.ProtoReflect.Descriptor instead.
 func (*GetGDCsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_rawDescGZIP(), []int{9}
 }
 
 type GetGDCsResponse struct {
@@ -595,7 +728,7 @@ type GetGDCsResponse struct {
 
 func (x *GetGDCsResponse) Reset() {
 	*x = GetGDCsResponse{}
-	mi := &file_api_proto_msgTypes[9]
+	mi := &file_api_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +740,7 @@ func (x *GetGDCsResponse) String() string {
 func (*GetGDCsResponse) ProtoMessage() {}
 
 func (x *GetGDCsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[9]
+	mi := &file_api_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +753,7 @@ func (x *GetGDCsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGDCsResponse.ProtoReflect.Descriptor instead.
 func (*GetGDCsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetGDCsResponse) GetGdcs() []*GDC {
@@ -639,7 +772,7 @@ type GetGDCRequest struct {
 
 func (x *GetGDCRequest) Reset() {
 	*x = GetGDCRequest{}
-	mi := &file_api_proto_msgTypes[10]
+	mi := &file_api_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +784,7 @@ func (x *GetGDCRequest) String() string {
 func (*GetGDCRequest) ProtoMessage() {}
 
 func (x *GetGDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[10]
+	mi := &file_api_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +797,7 @@ func (x *GetGDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGDCRequest.ProtoReflect.Descriptor instead.
 func (*GetGDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetGDCRequest) GetId() int32 {
@@ -683,7 +816,7 @@ type GetGDCResponse struct {
 
 func (x *GetGDCResponse) Reset() {
 	*x = GetGDCResponse{}
-	mi := &file_api_proto_msgTypes[11]
+	mi := &file_api_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +828,7 @@ func (x *GetGDCResponse) String() string {
 func (*GetGDCResponse) ProtoMessage() {}
 
 func (x *GetGDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[11]
+	mi := &file_api_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +841,7 @@ func (x *GetGDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGDCResponse.ProtoReflect.Descriptor instead.
 func (*GetGDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{11}
+	return file_api_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetGDCResponse) GetGdc() *GDC {
@@ -731,13 +864,14 @@ type UpdateGDCRequest struct {
 	Decode         bool                   `protobuf:"varint,9,opt,name=decode,proto3" json:"decode,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,10,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,11,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost *string                `protobuf:"bytes,12,opt,name=restart_ssh_host,json=restartSshHost,proto3,oneof" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpdateGDCRequest) Reset() {
 	*x = UpdateGDCRequest{}
-	mi := &file_api_proto_msgTypes[12]
+	mi := &file_api_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -749,7 +883,7 @@ func (x *UpdateGDCRequest) String() string {
 func (*UpdateGDCRequest) ProtoMessage() {}
 
 func (x *UpdateGDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[12]
+	mi := &file_api_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -762,7 +896,7 @@ func (x *UpdateGDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGDCRequest.ProtoReflect.Descriptor instead.
 func (*UpdateGDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{12}
+	return file_api_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateGDCRequest) GetId() int32 {
@@ -842,6 +976,13 @@ func (x *UpdateGDCRequest) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *UpdateGDCRequest) GetRestartSshHost() string {
+	if x != nil && x.RestartSshHost != nil {
+		return *x.RestartSshHost
+	}
+	return ""
+}
+
 type UpdateGDCResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -852,7 +993,7 @@ type UpdateGDCResponse struct {
 
 func (x *UpdateGDCResponse) Reset() {
 	*x = UpdateGDCResponse{}
-	mi := &file_api_proto_msgTypes[13]
+	mi := &file_api_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -864,7 +1005,7 @@ func (x *UpdateGDCResponse) String() string {
 func (*UpdateGDCResponse) ProtoMessage() {}
 
 func (x *UpdateGDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[13]
+	mi := &file_api_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -877,7 +1018,7 @@ func (x *UpdateGDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateGDCResponse.ProtoReflect.Descriptor instead.
 func (*UpdateGDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{13}
+	return file_api_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateGDCResponse) GetSuccess() bool {
@@ -903,7 +1044,7 @@ type DeleteGDCRequest struct {
 
 func (x *DeleteGDCRequest) Reset() {
 	*x = DeleteGDCRequest{}
-	mi := &file_api_proto_msgTypes[14]
+	mi := &file_api_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -915,7 +1056,7 @@ func (x *DeleteGDCRequest) String() string {
 func (*DeleteGDCRequest) ProtoMessage() {}
 
 func (x *DeleteGDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[14]
+	mi := &file_api_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -928,7 +1069,7 @@ func (x *DeleteGDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGDCRequest.ProtoReflect.Descriptor instead.
 func (*DeleteGDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{14}
+	return file_api_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeleteGDCRequest) GetId() int32 {
@@ -948,7 +1089,7 @@ type DeleteGDCResponse struct {
 
 func (x *DeleteGDCResponse) Reset() {
 	*x = DeleteGDCResponse{}
-	mi := &file_api_proto_msgTypes[15]
+	mi := &file_api_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1101,7 @@ func (x *DeleteGDCResponse) String() string {
 func (*DeleteGDCResponse) ProtoMessage() {}
 
 func (x *DeleteGDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[15]
+	mi := &file_api_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1114,7 @@ func (x *DeleteGDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteGDCResponse.ProtoReflect.Descriptor instead.
 func (*DeleteGDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{15}
+	return file_api_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteGDCResponse) GetSuccess() bool {
@@ -1005,7 +1146,7 @@ type Equipment struct {
 
 func (x *Equipment) Reset() {
 	*x = Equipment{}
-	mi := &file_api_proto_msgTypes[16]
+	mi := &file_api_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1017,7 +1158,7 @@ func (x *Equipment) String() string {
 func (*Equipment) ProtoMessage() {}
 
 func (x *Equipment) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[16]
+	mi := &file_api_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1030,7 +1171,7 @@ func (x *Equipment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Equipment.ProtoReflect.Descriptor instead.
 func (*Equipment) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{16}
+	return file_api_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Equipment) GetId() int32 {
@@ -1092,13 +1233,14 @@ type LDC struct {
 	GrpcPort       int32                  `protobuf:"varint,6,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,7,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
 	Equipments     []*Equipment           `protobuf:"bytes,8,rep,name=equipments,proto3" json:"equipments,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,9,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *LDC) Reset() {
 	*x = LDC{}
-	mi := &file_api_proto_msgTypes[17]
+	mi := &file_api_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1252,7 @@ func (x *LDC) String() string {
 func (*LDC) ProtoMessage() {}
 
 func (x *LDC) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[17]
+	mi := &file_api_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1265,7 @@ func (x *LDC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LDC.ProtoReflect.Descriptor instead.
 func (*LDC) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{17}
+	return file_api_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LDC) GetId() int32 {
@@ -1182,6 +1324,13 @@ func (x *LDC) GetEquipments() []*Equipment {
 	return nil
 }
 
+func (x *LDC) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateLDCRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Name           string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1190,13 +1339,14 @@ type CreateLDCRequest struct {
 	Enabled        bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,5,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,6,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost string                 `protobuf:"bytes,7,opt,name=restart_ssh_host,json=restartSshHost,proto3" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateLDCRequest) Reset() {
 	*x = CreateLDCRequest{}
-	mi := &file_api_proto_msgTypes[18]
+	mi := &file_api_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1208,7 +1358,7 @@ func (x *CreateLDCRequest) String() string {
 func (*CreateLDCRequest) ProtoMessage() {}
 
 func (x *CreateLDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[18]
+	mi := &file_api_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1221,7 +1371,7 @@ func (x *CreateLDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLDCRequest.ProtoReflect.Descriptor instead.
 func (*CreateLDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{18}
+	return file_api_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateLDCRequest) GetName() string {
@@ -1266,6 +1416,13 @@ func (x *CreateLDCRequest) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *CreateLDCRequest) GetRestartSshHost() string {
+	if x != nil {
+		return x.RestartSshHost
+	}
+	return ""
+}
+
 type CreateLDCResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -1276,7 +1433,7 @@ type CreateLDCResponse struct {
 
 func (x *CreateLDCResponse) Reset() {
 	*x = CreateLDCResponse{}
-	mi := &file_api_proto_msgTypes[19]
+	mi := &file_api_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1445,7 @@ func (x *CreateLDCResponse) String() string {
 func (*CreateLDCResponse) ProtoMessage() {}
 
 func (x *CreateLDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[19]
+	mi := &file_api_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1458,7 @@ func (x *CreateLDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLDCResponse.ProtoReflect.Descriptor instead.
 func (*CreateLDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{19}
+	return file_api_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateLDCResponse) GetSuccess() bool {
@@ -1326,7 +1483,7 @@ type GetLDCsRequest struct {
 
 func (x *GetLDCsRequest) Reset() {
 	*x = GetLDCsRequest{}
-	mi := &file_api_proto_msgTypes[20]
+	mi := &file_api_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1338,7 +1495,7 @@ func (x *GetLDCsRequest) String() string {
 func (*GetLDCsRequest) ProtoMessage() {}
 
 func (x *GetLDCsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[20]
+	mi := &file_api_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1351,7 +1508,7 @@ func (x *GetLDCsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLDCsRequest.ProtoReflect.Descriptor instead.
 func (*GetLDCsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{20}
+	return file_api_proto_rawDescGZIP(), []int{21}
 }
 
 type GetLDCsResponse struct {
@@ -1363,7 +1520,7 @@ type GetLDCsResponse struct {
 
 func (x *GetLDCsResponse) Reset() {
 	*x = GetLDCsResponse{}
-	mi := &file_api_proto_msgTypes[21]
+	mi := &file_api_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1532,7 @@ func (x *GetLDCsResponse) String() string {
 func (*GetLDCsResponse) ProtoMessage() {}
 
 func (x *GetLDCsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[21]
+	mi := &file_api_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1545,7 @@ func (x *GetLDCsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLDCsResponse.ProtoReflect.Descriptor instead.
 func (*GetLDCsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{21}
+	return file_api_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetLDCsResponse) GetLdcs() []*LDC {
@@ -1407,7 +1564,7 @@ type GetLDCRequest struct {
 
 func (x *GetLDCRequest) Reset() {
 	*x = GetLDCRequest{}
-	mi := &file_api_proto_msgTypes[22]
+	mi := &file_api_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1576,7 @@ func (x *GetLDCRequest) String() string {
 func (*GetLDCRequest) ProtoMessage() {}
 
 func (x *GetLDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[22]
+	mi := &file_api_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1589,7 @@ func (x *GetLDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLDCRequest.ProtoReflect.Descriptor instead.
 func (*GetLDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{22}
+	return file_api_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetLDCRequest) GetId() int32 {
@@ -1451,7 +1608,7 @@ type GetLDCResponse struct {
 
 func (x *GetLDCResponse) Reset() {
 	*x = GetLDCResponse{}
-	mi := &file_api_proto_msgTypes[23]
+	mi := &file_api_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1463,7 +1620,7 @@ func (x *GetLDCResponse) String() string {
 func (*GetLDCResponse) ProtoMessage() {}
 
 func (x *GetLDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[23]
+	mi := &file_api_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1476,7 +1633,7 @@ func (x *GetLDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLDCResponse.ProtoReflect.Descriptor instead.
 func (*GetLDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{23}
+	return file_api_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetLDCResponse) GetLdc() *LDC {
@@ -1495,13 +1652,14 @@ type UpdateLDCRequest struct {
 	Enabled        bool                   `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	GrpcPort       int32                  `protobuf:"varint,6,opt,name=grpc_port,json=grpcPort,proto3" json:"grpc_port,omitempty"`
 	PrometheusPort int32                  `protobuf:"varint,7,opt,name=prometheus_port,json=prometheusPort,proto3" json:"prometheus_port,omitempty"`
+	RestartSshHost *string                `protobuf:"bytes,8,opt,name=restart_ssh_host,json=restartSshHost,proto3,oneof" json:"restart_ssh_host,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpdateLDCRequest) Reset() {
 	*x = UpdateLDCRequest{}
-	mi := &file_api_proto_msgTypes[24]
+	mi := &file_api_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1513,7 +1671,7 @@ func (x *UpdateLDCRequest) String() string {
 func (*UpdateLDCRequest) ProtoMessage() {}
 
 func (x *UpdateLDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[24]
+	mi := &file_api_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1526,7 +1684,7 @@ func (x *UpdateLDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLDCRequest.ProtoReflect.Descriptor instead.
 func (*UpdateLDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{24}
+	return file_api_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateLDCRequest) GetId() int32 {
@@ -1578,6 +1736,13 @@ func (x *UpdateLDCRequest) GetPrometheusPort() int32 {
 	return 0
 }
 
+func (x *UpdateLDCRequest) GetRestartSshHost() string {
+	if x != nil && x.RestartSshHost != nil {
+		return *x.RestartSshHost
+	}
+	return ""
+}
+
 type UpdateLDCResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
@@ -1588,7 +1753,7 @@ type UpdateLDCResponse struct {
 
 func (x *UpdateLDCResponse) Reset() {
 	*x = UpdateLDCResponse{}
-	mi := &file_api_proto_msgTypes[25]
+	mi := &file_api_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1600,7 +1765,7 @@ func (x *UpdateLDCResponse) String() string {
 func (*UpdateLDCResponse) ProtoMessage() {}
 
 func (x *UpdateLDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[25]
+	mi := &file_api_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1613,7 +1778,7 @@ func (x *UpdateLDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLDCResponse.ProtoReflect.Descriptor instead.
 func (*UpdateLDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{25}
+	return file_api_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateLDCResponse) GetSuccess() bool {
@@ -1639,7 +1804,7 @@ type DeleteLDCRequest struct {
 
 func (x *DeleteLDCRequest) Reset() {
 	*x = DeleteLDCRequest{}
-	mi := &file_api_proto_msgTypes[26]
+	mi := &file_api_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1651,7 +1816,7 @@ func (x *DeleteLDCRequest) String() string {
 func (*DeleteLDCRequest) ProtoMessage() {}
 
 func (x *DeleteLDCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[26]
+	mi := &file_api_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1664,7 +1829,7 @@ func (x *DeleteLDCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLDCRequest.ProtoReflect.Descriptor instead.
 func (*DeleteLDCRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{26}
+	return file_api_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteLDCRequest) GetId() int32 {
@@ -1684,7 +1849,7 @@ type DeleteLDCResponse struct {
 
 func (x *DeleteLDCResponse) Reset() {
 	*x = DeleteLDCResponse{}
-	mi := &file_api_proto_msgTypes[27]
+	mi := &file_api_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1861,7 @@ func (x *DeleteLDCResponse) String() string {
 func (*DeleteLDCResponse) ProtoMessage() {}
 
 func (x *DeleteLDCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[27]
+	mi := &file_api_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1874,7 @@ func (x *DeleteLDCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteLDCResponse.ProtoReflect.Descriptor instead.
 func (*DeleteLDCResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{27}
+	return file_api_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DeleteLDCResponse) GetSuccess() bool {
@@ -1740,7 +1905,7 @@ type CreateEquipmentRequest struct {
 
 func (x *CreateEquipmentRequest) Reset() {
 	*x = CreateEquipmentRequest{}
-	mi := &file_api_proto_msgTypes[28]
+	mi := &file_api_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +1917,7 @@ func (x *CreateEquipmentRequest) String() string {
 func (*CreateEquipmentRequest) ProtoMessage() {}
 
 func (x *CreateEquipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[28]
+	mi := &file_api_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +1930,7 @@ func (x *CreateEquipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEquipmentRequest.ProtoReflect.Descriptor instead.
 func (*CreateEquipmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{28}
+	return file_api_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateEquipmentRequest) GetType() int32 {
@@ -1820,7 +1985,7 @@ type CreateEquipmentResponse struct {
 
 func (x *CreateEquipmentResponse) Reset() {
 	*x = CreateEquipmentResponse{}
-	mi := &file_api_proto_msgTypes[29]
+	mi := &file_api_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1832,7 +1997,7 @@ func (x *CreateEquipmentResponse) String() string {
 func (*CreateEquipmentResponse) ProtoMessage() {}
 
 func (x *CreateEquipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[29]
+	mi := &file_api_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1845,7 +2010,7 @@ func (x *CreateEquipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEquipmentResponse.ProtoReflect.Descriptor instead.
 func (*CreateEquipmentResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{29}
+	return file_api_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateEquipmentResponse) GetSuccess() bool {
@@ -1870,7 +2035,7 @@ type GetEquipmentsRequest struct {
 
 func (x *GetEquipmentsRequest) Reset() {
 	*x = GetEquipmentsRequest{}
-	mi := &file_api_proto_msgTypes[30]
+	mi := &file_api_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1882,7 +2047,7 @@ func (x *GetEquipmentsRequest) String() string {
 func (*GetEquipmentsRequest) ProtoMessage() {}
 
 func (x *GetEquipmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[30]
+	mi := &file_api_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1895,7 +2060,7 @@ func (x *GetEquipmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEquipmentsRequest.ProtoReflect.Descriptor instead.
 func (*GetEquipmentsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{30}
+	return file_api_proto_rawDescGZIP(), []int{31}
 }
 
 type GetEquipmentsResponse struct {
@@ -1907,7 +2072,7 @@ type GetEquipmentsResponse struct {
 
 func (x *GetEquipmentsResponse) Reset() {
 	*x = GetEquipmentsResponse{}
-	mi := &file_api_proto_msgTypes[31]
+	mi := &file_api_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1919,7 +2084,7 @@ func (x *GetEquipmentsResponse) String() string {
 func (*GetEquipmentsResponse) ProtoMessage() {}
 
 func (x *GetEquipmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[31]
+	mi := &file_api_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1932,7 +2097,7 @@ func (x *GetEquipmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEquipmentsResponse.ProtoReflect.Descriptor instead.
 func (*GetEquipmentsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{31}
+	return file_api_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetEquipmentsResponse) GetEquipments() []*Equipment {
@@ -1951,7 +2116,7 @@ type GetEquipmentRequest struct {
 
 func (x *GetEquipmentRequest) Reset() {
 	*x = GetEquipmentRequest{}
-	mi := &file_api_proto_msgTypes[32]
+	mi := &file_api_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1963,7 +2128,7 @@ func (x *GetEquipmentRequest) String() string {
 func (*GetEquipmentRequest) ProtoMessage() {}
 
 func (x *GetEquipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[32]
+	mi := &file_api_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1976,7 +2141,7 @@ func (x *GetEquipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEquipmentRequest.ProtoReflect.Descriptor instead.
 func (*GetEquipmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{32}
+	return file_api_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetEquipmentRequest) GetId() int32 {
@@ -1995,7 +2160,7 @@ type GetEquipmentResponse struct {
 
 func (x *GetEquipmentResponse) Reset() {
 	*x = GetEquipmentResponse{}
-	mi := &file_api_proto_msgTypes[33]
+	mi := &file_api_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2007,7 +2172,7 @@ func (x *GetEquipmentResponse) String() string {
 func (*GetEquipmentResponse) ProtoMessage() {}
 
 func (x *GetEquipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[33]
+	mi := &file_api_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2020,7 +2185,7 @@ func (x *GetEquipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEquipmentResponse.ProtoReflect.Descriptor instead.
 func (*GetEquipmentResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{33}
+	return file_api_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetEquipmentResponse) GetEquipment() *Equipment {
@@ -2045,7 +2210,7 @@ type UpdateEquipmentRequest struct {
 
 func (x *UpdateEquipmentRequest) Reset() {
 	*x = UpdateEquipmentRequest{}
-	mi := &file_api_proto_msgTypes[34]
+	mi := &file_api_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2057,7 +2222,7 @@ func (x *UpdateEquipmentRequest) String() string {
 func (*UpdateEquipmentRequest) ProtoMessage() {}
 
 func (x *UpdateEquipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[34]
+	mi := &file_api_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2070,7 +2235,7 @@ func (x *UpdateEquipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEquipmentRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEquipmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{34}
+	return file_api_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateEquipmentRequest) GetId() int32 {
@@ -2132,7 +2297,7 @@ type UpdateEquipmentResponse struct {
 
 func (x *UpdateEquipmentResponse) Reset() {
 	*x = UpdateEquipmentResponse{}
-	mi := &file_api_proto_msgTypes[35]
+	mi := &file_api_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2144,7 +2309,7 @@ func (x *UpdateEquipmentResponse) String() string {
 func (*UpdateEquipmentResponse) ProtoMessage() {}
 
 func (x *UpdateEquipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[35]
+	mi := &file_api_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2157,7 +2322,7 @@ func (x *UpdateEquipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEquipmentResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEquipmentResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{35}
+	return file_api_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdateEquipmentResponse) GetSuccess() bool {
@@ -2183,7 +2348,7 @@ type DeleteEquipmentRequest struct {
 
 func (x *DeleteEquipmentRequest) Reset() {
 	*x = DeleteEquipmentRequest{}
-	mi := &file_api_proto_msgTypes[36]
+	mi := &file_api_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2195,7 +2360,7 @@ func (x *DeleteEquipmentRequest) String() string {
 func (*DeleteEquipmentRequest) ProtoMessage() {}
 
 func (x *DeleteEquipmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[36]
+	mi := &file_api_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2208,7 +2373,7 @@ func (x *DeleteEquipmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEquipmentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEquipmentRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{36}
+	return file_api_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *DeleteEquipmentRequest) GetId() int32 {
@@ -2228,7 +2393,7 @@ type DeleteEquipmentResponse struct {
 
 func (x *DeleteEquipmentResponse) Reset() {
 	*x = DeleteEquipmentResponse{}
-	mi := &file_api_proto_msgTypes[37]
+	mi := &file_api_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2405,7 @@ func (x *DeleteEquipmentResponse) String() string {
 func (*DeleteEquipmentResponse) ProtoMessage() {}
 
 func (x *DeleteEquipmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[37]
+	mi := &file_api_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2418,7 @@ func (x *DeleteEquipmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEquipmentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEquipmentResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{37}
+	return file_api_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DeleteEquipmentResponse) GetSuccess() bool {
@@ -2297,7 +2462,7 @@ type DecoderConfiguration struct {
 
 func (x *DecoderConfiguration) Reset() {
 	*x = DecoderConfiguration{}
-	mi := &file_api_proto_msgTypes[38]
+	mi := &file_api_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2309,7 +2474,7 @@ func (x *DecoderConfiguration) String() string {
 func (*DecoderConfiguration) ProtoMessage() {}
 
 func (x *DecoderConfiguration) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[38]
+	mi := &file_api_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2322,7 +2487,7 @@ func (x *DecoderConfiguration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecoderConfiguration.ProtoReflect.Descriptor instead.
 func (*DecoderConfiguration) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{38}
+	return file_api_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *DecoderConfiguration) GetExtTrigger() int32 {
@@ -2466,7 +2631,7 @@ type GetDecoderConfigurationRequest struct {
 
 func (x *GetDecoderConfigurationRequest) Reset() {
 	*x = GetDecoderConfigurationRequest{}
-	mi := &file_api_proto_msgTypes[39]
+	mi := &file_api_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2478,7 +2643,7 @@ func (x *GetDecoderConfigurationRequest) String() string {
 func (*GetDecoderConfigurationRequest) ProtoMessage() {}
 
 func (x *GetDecoderConfigurationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[39]
+	mi := &file_api_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2491,7 +2656,7 @@ func (x *GetDecoderConfigurationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDecoderConfigurationRequest.ProtoReflect.Descriptor instead.
 func (*GetDecoderConfigurationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{39}
+	return file_api_proto_rawDescGZIP(), []int{40}
 }
 
 type GetDecoderConfigurationResponse struct {
@@ -2503,7 +2668,7 @@ type GetDecoderConfigurationResponse struct {
 
 func (x *GetDecoderConfigurationResponse) Reset() {
 	*x = GetDecoderConfigurationResponse{}
-	mi := &file_api_proto_msgTypes[40]
+	mi := &file_api_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2515,7 +2680,7 @@ func (x *GetDecoderConfigurationResponse) String() string {
 func (*GetDecoderConfigurationResponse) ProtoMessage() {}
 
 func (x *GetDecoderConfigurationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[40]
+	mi := &file_api_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2528,7 +2693,7 @@ func (x *GetDecoderConfigurationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDecoderConfigurationResponse.ProtoReflect.Descriptor instead.
 func (*GetDecoderConfigurationResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{40}
+	return file_api_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetDecoderConfigurationResponse) GetConfiguration() *DecoderConfiguration {
@@ -2547,7 +2712,7 @@ type UpdateDecoderConfigurationRequest struct {
 
 func (x *UpdateDecoderConfigurationRequest) Reset() {
 	*x = UpdateDecoderConfigurationRequest{}
-	mi := &file_api_proto_msgTypes[41]
+	mi := &file_api_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2724,7 @@ func (x *UpdateDecoderConfigurationRequest) String() string {
 func (*UpdateDecoderConfigurationRequest) ProtoMessage() {}
 
 func (x *UpdateDecoderConfigurationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[41]
+	mi := &file_api_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2737,7 @@ func (x *UpdateDecoderConfigurationRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateDecoderConfigurationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateDecoderConfigurationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{41}
+	return file_api_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *UpdateDecoderConfigurationRequest) GetConfiguration() *DecoderConfiguration {
@@ -2592,7 +2757,7 @@ type UpdateDecoderConfigurationResponse struct {
 
 func (x *UpdateDecoderConfigurationResponse) Reset() {
 	*x = UpdateDecoderConfigurationResponse{}
-	mi := &file_api_proto_msgTypes[42]
+	mi := &file_api_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +2769,7 @@ func (x *UpdateDecoderConfigurationResponse) String() string {
 func (*UpdateDecoderConfigurationResponse) ProtoMessage() {}
 
 func (x *UpdateDecoderConfigurationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[42]
+	mi := &file_api_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +2782,7 @@ func (x *UpdateDecoderConfigurationResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use UpdateDecoderConfigurationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateDecoderConfigurationResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{42}
+	return file_api_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpdateDecoderConfigurationResponse) GetSuccess() bool {
@@ -2653,7 +2818,7 @@ type TopiConfiguration struct {
 
 func (x *TopiConfiguration) Reset() {
 	*x = TopiConfiguration{}
-	mi := &file_api_proto_msgTypes[43]
+	mi := &file_api_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2665,7 +2830,7 @@ func (x *TopiConfiguration) String() string {
 func (*TopiConfiguration) ProtoMessage() {}
 
 func (x *TopiConfiguration) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[43]
+	mi := &file_api_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2678,7 +2843,7 @@ func (x *TopiConfiguration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopiConfiguration.ProtoReflect.Descriptor instead.
 func (*TopiConfiguration) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{43}
+	return file_api_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *TopiConfiguration) GetEnabled() bool {
@@ -2766,7 +2931,7 @@ type GetTopiConfigurationRequest struct {
 
 func (x *GetTopiConfigurationRequest) Reset() {
 	*x = GetTopiConfigurationRequest{}
-	mi := &file_api_proto_msgTypes[44]
+	mi := &file_api_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2778,7 +2943,7 @@ func (x *GetTopiConfigurationRequest) String() string {
 func (*GetTopiConfigurationRequest) ProtoMessage() {}
 
 func (x *GetTopiConfigurationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[44]
+	mi := &file_api_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2791,7 +2956,7 @@ func (x *GetTopiConfigurationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopiConfigurationRequest.ProtoReflect.Descriptor instead.
 func (*GetTopiConfigurationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{44}
+	return file_api_proto_rawDescGZIP(), []int{45}
 }
 
 type GetTopiConfigurationResponse struct {
@@ -2803,7 +2968,7 @@ type GetTopiConfigurationResponse struct {
 
 func (x *GetTopiConfigurationResponse) Reset() {
 	*x = GetTopiConfigurationResponse{}
-	mi := &file_api_proto_msgTypes[45]
+	mi := &file_api_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2815,7 +2980,7 @@ func (x *GetTopiConfigurationResponse) String() string {
 func (*GetTopiConfigurationResponse) ProtoMessage() {}
 
 func (x *GetTopiConfigurationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[45]
+	mi := &file_api_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2828,7 +2993,7 @@ func (x *GetTopiConfigurationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTopiConfigurationResponse.ProtoReflect.Descriptor instead.
 func (*GetTopiConfigurationResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{45}
+	return file_api_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetTopiConfigurationResponse) GetConfiguration() *TopiConfiguration {
@@ -2849,7 +3014,7 @@ type UpdateTopiConfigurationRequest struct {
 
 func (x *UpdateTopiConfigurationRequest) Reset() {
 	*x = UpdateTopiConfigurationRequest{}
-	mi := &file_api_proto_msgTypes[46]
+	mi := &file_api_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2861,7 +3026,7 @@ func (x *UpdateTopiConfigurationRequest) String() string {
 func (*UpdateTopiConfigurationRequest) ProtoMessage() {}
 
 func (x *UpdateTopiConfigurationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[46]
+	mi := &file_api_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2874,7 +3039,7 @@ func (x *UpdateTopiConfigurationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTopiConfigurationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTopiConfigurationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{46}
+	return file_api_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UpdateTopiConfigurationRequest) GetConfiguration() *TopiConfiguration {
@@ -2908,7 +3073,7 @@ type UpdateTopiConfigurationResponse struct {
 
 func (x *UpdateTopiConfigurationResponse) Reset() {
 	*x = UpdateTopiConfigurationResponse{}
-	mi := &file_api_proto_msgTypes[47]
+	mi := &file_api_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +3085,7 @@ func (x *UpdateTopiConfigurationResponse) String() string {
 func (*UpdateTopiConfigurationResponse) ProtoMessage() {}
 
 func (x *UpdateTopiConfigurationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[47]
+	mi := &file_api_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2933,7 +3098,7 @@ func (x *UpdateTopiConfigurationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTopiConfigurationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTopiConfigurationResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{47}
+	return file_api_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UpdateTopiConfigurationResponse) GetSuccess() bool {
@@ -2961,7 +3126,7 @@ type TopiAvailableConfiguration struct {
 
 func (x *TopiAvailableConfiguration) Reset() {
 	*x = TopiAvailableConfiguration{}
-	mi := &file_api_proto_msgTypes[48]
+	mi := &file_api_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2973,7 +3138,7 @@ func (x *TopiAvailableConfiguration) String() string {
 func (*TopiAvailableConfiguration) ProtoMessage() {}
 
 func (x *TopiAvailableConfiguration) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[48]
+	mi := &file_api_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2986,7 +3151,7 @@ func (x *TopiAvailableConfiguration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopiAvailableConfiguration.ProtoReflect.Descriptor instead.
 func (*TopiAvailableConfiguration) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{48}
+	return file_api_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *TopiAvailableConfiguration) GetName() string {
@@ -3022,7 +3187,7 @@ type ListTopiConfigurationsRequest struct {
 
 func (x *ListTopiConfigurationsRequest) Reset() {
 	*x = ListTopiConfigurationsRequest{}
-	mi := &file_api_proto_msgTypes[49]
+	mi := &file_api_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3034,7 +3199,7 @@ func (x *ListTopiConfigurationsRequest) String() string {
 func (*ListTopiConfigurationsRequest) ProtoMessage() {}
 
 func (x *ListTopiConfigurationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[49]
+	mi := &file_api_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3047,7 +3212,7 @@ func (x *ListTopiConfigurationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopiConfigurationsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopiConfigurationsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{49}
+	return file_api_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListTopiConfigurationsRequest) GetDaemonUrl() string {
@@ -3073,7 +3238,7 @@ type ListTopiConfigurationsResponse struct {
 
 func (x *ListTopiConfigurationsResponse) Reset() {
 	*x = ListTopiConfigurationsResponse{}
-	mi := &file_api_proto_msgTypes[50]
+	mi := &file_api_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3085,7 +3250,7 @@ func (x *ListTopiConfigurationsResponse) String() string {
 func (*ListTopiConfigurationsResponse) ProtoMessage() {}
 
 func (x *ListTopiConfigurationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[50]
+	mi := &file_api_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3098,7 +3263,7 @@ func (x *ListTopiConfigurationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopiConfigurationsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopiConfigurationsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{50}
+	return file_api_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListTopiConfigurationsResponse) GetConfigurations() []*TopiAvailableConfiguration {
@@ -3116,7 +3281,7 @@ type GetRunNumberRequest struct {
 
 func (x *GetRunNumberRequest) Reset() {
 	*x = GetRunNumberRequest{}
-	mi := &file_api_proto_msgTypes[51]
+	mi := &file_api_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3128,7 +3293,7 @@ func (x *GetRunNumberRequest) String() string {
 func (*GetRunNumberRequest) ProtoMessage() {}
 
 func (x *GetRunNumberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[51]
+	mi := &file_api_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3141,7 +3306,7 @@ func (x *GetRunNumberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunNumberRequest.ProtoReflect.Descriptor instead.
 func (*GetRunNumberRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{51}
+	return file_api_proto_rawDescGZIP(), []int{52}
 }
 
 type GetRunNumberResponse struct {
@@ -3153,7 +3318,7 @@ type GetRunNumberResponse struct {
 
 func (x *GetRunNumberResponse) Reset() {
 	*x = GetRunNumberResponse{}
-	mi := &file_api_proto_msgTypes[52]
+	mi := &file_api_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3165,7 +3330,7 @@ func (x *GetRunNumberResponse) String() string {
 func (*GetRunNumberResponse) ProtoMessage() {}
 
 func (x *GetRunNumberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[52]
+	mi := &file_api_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3178,7 +3343,7 @@ func (x *GetRunNumberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunNumberResponse.ProtoReflect.Descriptor instead.
 func (*GetRunNumberResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{52}
+	return file_api_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetRunNumberResponse) GetRunNumber() int32 {
@@ -3200,7 +3365,7 @@ type DisabledWarning struct {
 
 func (x *DisabledWarning) Reset() {
 	*x = DisabledWarning{}
-	mi := &file_api_proto_msgTypes[53]
+	mi := &file_api_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3212,7 +3377,7 @@ func (x *DisabledWarning) String() string {
 func (*DisabledWarning) ProtoMessage() {}
 
 func (x *DisabledWarning) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[53]
+	mi := &file_api_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3225,7 +3390,7 @@ func (x *DisabledWarning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisabledWarning.ProtoReflect.Descriptor instead.
 func (*DisabledWarning) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{53}
+	return file_api_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DisabledWarning) GetGdcs() []string {
@@ -3264,7 +3429,7 @@ type CheckDisabledRequest struct {
 
 func (x *CheckDisabledRequest) Reset() {
 	*x = CheckDisabledRequest{}
-	mi := &file_api_proto_msgTypes[54]
+	mi := &file_api_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3276,7 +3441,7 @@ func (x *CheckDisabledRequest) String() string {
 func (*CheckDisabledRequest) ProtoMessage() {}
 
 func (x *CheckDisabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[54]
+	mi := &file_api_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3289,7 +3454,7 @@ func (x *CheckDisabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckDisabledRequest.ProtoReflect.Descriptor instead.
 func (*CheckDisabledRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{54}
+	return file_api_proto_rawDescGZIP(), []int{55}
 }
 
 type CheckDisabledResponse struct {
@@ -3301,7 +3466,7 @@ type CheckDisabledResponse struct {
 
 func (x *CheckDisabledResponse) Reset() {
 	*x = CheckDisabledResponse{}
-	mi := &file_api_proto_msgTypes[55]
+	mi := &file_api_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3313,7 +3478,7 @@ func (x *CheckDisabledResponse) String() string {
 func (*CheckDisabledResponse) ProtoMessage() {}
 
 func (x *CheckDisabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[55]
+	mi := &file_api_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3326,7 +3491,7 @@ func (x *CheckDisabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckDisabledResponse.ProtoReflect.Descriptor instead.
 func (*CheckDisabledResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{55}
+	return file_api_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CheckDisabledResponse) GetWarnings() *DisabledWarning {
@@ -3344,7 +3509,7 @@ type GetTokenRequest struct {
 
 func (x *GetTokenRequest) Reset() {
 	*x = GetTokenRequest{}
-	mi := &file_api_proto_msgTypes[56]
+	mi := &file_api_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3356,7 +3521,7 @@ func (x *GetTokenRequest) String() string {
 func (*GetTokenRequest) ProtoMessage() {}
 
 func (x *GetTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[56]
+	mi := &file_api_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3369,7 +3534,7 @@ func (x *GetTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTokenRequest.ProtoReflect.Descriptor instead.
 func (*GetTokenRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{56}
+	return file_api_proto_rawDescGZIP(), []int{57}
 }
 
 type GetTokenResponse struct {
@@ -3381,7 +3546,7 @@ type GetTokenResponse struct {
 
 func (x *GetTokenResponse) Reset() {
 	*x = GetTokenResponse{}
-	mi := &file_api_proto_msgTypes[57]
+	mi := &file_api_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3393,7 +3558,7 @@ func (x *GetTokenResponse) String() string {
 func (*GetTokenResponse) ProtoMessage() {}
 
 func (x *GetTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[57]
+	mi := &file_api_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3406,7 +3571,7 @@ func (x *GetTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTokenResponse.ProtoReflect.Descriptor instead.
 func (*GetTokenResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{57}
+	return file_api_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetTokenResponse) GetToken() string {
@@ -3436,7 +3601,7 @@ type TestDevice struct {
 
 func (x *TestDevice) Reset() {
 	*x = TestDevice{}
-	mi := &file_api_proto_msgTypes[58]
+	mi := &file_api_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3448,7 +3613,7 @@ func (x *TestDevice) String() string {
 func (*TestDevice) ProtoMessage() {}
 
 func (x *TestDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[58]
+	mi := &file_api_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3461,7 +3626,7 @@ func (x *TestDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestDevice.ProtoReflect.Descriptor instead.
 func (*TestDevice) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{58}
+	return file_api_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TestDevice) GetEquipmentId() int32 {
@@ -3560,7 +3725,7 @@ type TestDeviceStatistics struct {
 
 func (x *TestDeviceStatistics) Reset() {
 	*x = TestDeviceStatistics{}
-	mi := &file_api_proto_msgTypes[59]
+	mi := &file_api_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3572,7 +3737,7 @@ func (x *TestDeviceStatistics) String() string {
 func (*TestDeviceStatistics) ProtoMessage() {}
 
 func (x *TestDeviceStatistics) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[59]
+	mi := &file_api_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3585,7 +3750,7 @@ func (x *TestDeviceStatistics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestDeviceStatistics.ProtoReflect.Descriptor instead.
 func (*TestDeviceStatistics) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{59}
+	return file_api_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *TestDeviceStatistics) GetDeviceId() int32 {
@@ -3625,7 +3790,7 @@ type StartTestDevicesRequest struct {
 
 func (x *StartTestDevicesRequest) Reset() {
 	*x = StartTestDevicesRequest{}
-	mi := &file_api_proto_msgTypes[60]
+	mi := &file_api_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3637,7 +3802,7 @@ func (x *StartTestDevicesRequest) String() string {
 func (*StartTestDevicesRequest) ProtoMessage() {}
 
 func (x *StartTestDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[60]
+	mi := &file_api_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3650,7 +3815,7 @@ func (x *StartTestDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTestDevicesRequest.ProtoReflect.Descriptor instead.
 func (*StartTestDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{60}
+	return file_api_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *StartTestDevicesRequest) GetDeviceIds() []int32 {
@@ -3670,7 +3835,7 @@ type StartTestDevicesResponse struct {
 
 func (x *StartTestDevicesResponse) Reset() {
 	*x = StartTestDevicesResponse{}
-	mi := &file_api_proto_msgTypes[61]
+	mi := &file_api_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3682,7 +3847,7 @@ func (x *StartTestDevicesResponse) String() string {
 func (*StartTestDevicesResponse) ProtoMessage() {}
 
 func (x *StartTestDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[61]
+	mi := &file_api_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3695,7 +3860,7 @@ func (x *StartTestDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTestDevicesResponse.ProtoReflect.Descriptor instead.
 func (*StartTestDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{61}
+	return file_api_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *StartTestDevicesResponse) GetSuccess() bool {
@@ -3721,7 +3886,7 @@ type StopTestDevicesRequest struct {
 
 func (x *StopTestDevicesRequest) Reset() {
 	*x = StopTestDevicesRequest{}
-	mi := &file_api_proto_msgTypes[62]
+	mi := &file_api_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3733,7 +3898,7 @@ func (x *StopTestDevicesRequest) String() string {
 func (*StopTestDevicesRequest) ProtoMessage() {}
 
 func (x *StopTestDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[62]
+	mi := &file_api_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3746,7 +3911,7 @@ func (x *StopTestDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTestDevicesRequest.ProtoReflect.Descriptor instead.
 func (*StopTestDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{62}
+	return file_api_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *StopTestDevicesRequest) GetDeviceIds() []int32 {
@@ -3766,7 +3931,7 @@ type StopTestDevicesResponse struct {
 
 func (x *StopTestDevicesResponse) Reset() {
 	*x = StopTestDevicesResponse{}
-	mi := &file_api_proto_msgTypes[63]
+	mi := &file_api_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3778,7 +3943,7 @@ func (x *StopTestDevicesResponse) String() string {
 func (*StopTestDevicesResponse) ProtoMessage() {}
 
 func (x *StopTestDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[63]
+	mi := &file_api_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3791,7 +3956,7 @@ func (x *StopTestDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopTestDevicesResponse.ProtoReflect.Descriptor instead.
 func (*StopTestDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{63}
+	return file_api_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *StopTestDevicesResponse) GetSuccess() bool {
@@ -3816,7 +3981,7 @@ type GetTestDevicesStatesRequest struct {
 
 func (x *GetTestDevicesStatesRequest) Reset() {
 	*x = GetTestDevicesStatesRequest{}
-	mi := &file_api_proto_msgTypes[64]
+	mi := &file_api_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3828,7 +3993,7 @@ func (x *GetTestDevicesStatesRequest) String() string {
 func (*GetTestDevicesStatesRequest) ProtoMessage() {}
 
 func (x *GetTestDevicesStatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[64]
+	mi := &file_api_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3841,7 +4006,7 @@ func (x *GetTestDevicesStatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTestDevicesStatesRequest.ProtoReflect.Descriptor instead.
 func (*GetTestDevicesStatesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{64}
+	return file_api_proto_rawDescGZIP(), []int{65}
 }
 
 type GetTestDevicesStatesResponse struct {
@@ -3853,7 +4018,7 @@ type GetTestDevicesStatesResponse struct {
 
 func (x *GetTestDevicesStatesResponse) Reset() {
 	*x = GetTestDevicesStatesResponse{}
-	mi := &file_api_proto_msgTypes[65]
+	mi := &file_api_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3865,7 +4030,7 @@ func (x *GetTestDevicesStatesResponse) String() string {
 func (*GetTestDevicesStatesResponse) ProtoMessage() {}
 
 func (x *GetTestDevicesStatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[65]
+	mi := &file_api_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3878,7 +4043,7 @@ func (x *GetTestDevicesStatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTestDevicesStatesResponse.ProtoReflect.Descriptor instead.
 func (*GetTestDevicesStatesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{65}
+	return file_api_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetTestDevicesStatesResponse) GetStates() map[string]string {
@@ -3896,7 +4061,7 @@ type ListTestDevicesRequest struct {
 
 func (x *ListTestDevicesRequest) Reset() {
 	*x = ListTestDevicesRequest{}
-	mi := &file_api_proto_msgTypes[66]
+	mi := &file_api_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3908,7 +4073,7 @@ func (x *ListTestDevicesRequest) String() string {
 func (*ListTestDevicesRequest) ProtoMessage() {}
 
 func (x *ListTestDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[66]
+	mi := &file_api_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3921,7 +4086,7 @@ func (x *ListTestDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListTestDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{66}
+	return file_api_proto_rawDescGZIP(), []int{67}
 }
 
 type ListTestDevicesResponse struct {
@@ -3933,7 +4098,7 @@ type ListTestDevicesResponse struct {
 
 func (x *ListTestDevicesResponse) Reset() {
 	*x = ListTestDevicesResponse{}
-	mi := &file_api_proto_msgTypes[67]
+	mi := &file_api_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3945,7 +4110,7 @@ func (x *ListTestDevicesResponse) String() string {
 func (*ListTestDevicesResponse) ProtoMessage() {}
 
 func (x *ListTestDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[67]
+	mi := &file_api_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3958,7 +4123,7 @@ func (x *ListTestDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTestDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ListTestDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{67}
+	return file_api_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *ListTestDevicesResponse) GetDevices() []*TestDevice {
@@ -3977,7 +4142,7 @@ type GetTestDeviceStatisticsRequest struct {
 
 func (x *GetTestDeviceStatisticsRequest) Reset() {
 	*x = GetTestDeviceStatisticsRequest{}
-	mi := &file_api_proto_msgTypes[68]
+	mi := &file_api_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3989,7 +4154,7 @@ func (x *GetTestDeviceStatisticsRequest) String() string {
 func (*GetTestDeviceStatisticsRequest) ProtoMessage() {}
 
 func (x *GetTestDeviceStatisticsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[68]
+	mi := &file_api_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4002,7 +4167,7 @@ func (x *GetTestDeviceStatisticsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTestDeviceStatisticsRequest.ProtoReflect.Descriptor instead.
 func (*GetTestDeviceStatisticsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{68}
+	return file_api_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetTestDeviceStatisticsRequest) GetDeviceId() int32 {
@@ -4021,7 +4186,7 @@ type GetTestDeviceStatisticsResponse struct {
 
 func (x *GetTestDeviceStatisticsResponse) Reset() {
 	*x = GetTestDeviceStatisticsResponse{}
-	mi := &file_api_proto_msgTypes[69]
+	mi := &file_api_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4033,7 +4198,7 @@ func (x *GetTestDeviceStatisticsResponse) String() string {
 func (*GetTestDeviceStatisticsResponse) ProtoMessage() {}
 
 func (x *GetTestDeviceStatisticsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[69]
+	mi := &file_api_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4046,7 +4211,7 @@ func (x *GetTestDeviceStatisticsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTestDeviceStatisticsResponse.ProtoReflect.Descriptor instead.
 func (*GetTestDeviceStatisticsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{69}
+	return file_api_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *GetTestDeviceStatisticsResponse) GetStatistics() *TestDeviceStatistics {
@@ -4073,7 +4238,7 @@ type GetRateHistoryRequest struct {
 
 func (x *GetRateHistoryRequest) Reset() {
 	*x = GetRateHistoryRequest{}
-	mi := &file_api_proto_msgTypes[70]
+	mi := &file_api_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4085,7 +4250,7 @@ func (x *GetRateHistoryRequest) String() string {
 func (*GetRateHistoryRequest) ProtoMessage() {}
 
 func (x *GetRateHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[70]
+	mi := &file_api_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4098,7 +4263,7 @@ func (x *GetRateHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRateHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetRateHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{70}
+	return file_api_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *GetRateHistoryRequest) GetRun() int32 {
@@ -4154,7 +4319,7 @@ type RateHistoryBin struct {
 
 func (x *RateHistoryBin) Reset() {
 	*x = RateHistoryBin{}
-	mi := &file_api_proto_msgTypes[71]
+	mi := &file_api_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4166,7 +4331,7 @@ func (x *RateHistoryBin) String() string {
 func (*RateHistoryBin) ProtoMessage() {}
 
 func (x *RateHistoryBin) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[71]
+	mi := &file_api_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4179,7 +4344,7 @@ func (x *RateHistoryBin) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RateHistoryBin.ProtoReflect.Descriptor instead.
 func (*RateHistoryBin) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{71}
+	return file_api_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *RateHistoryBin) GetStart() *timestamppb.Timestamp {
@@ -4252,7 +4417,7 @@ type GetRateHistoryResponse struct {
 
 func (x *GetRateHistoryResponse) Reset() {
 	*x = GetRateHistoryResponse{}
-	mi := &file_api_proto_msgTypes[72]
+	mi := &file_api_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4264,7 +4429,7 @@ func (x *GetRateHistoryResponse) String() string {
 func (*GetRateHistoryResponse) ProtoMessage() {}
 
 func (x *GetRateHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_msgTypes[72]
+	mi := &file_api_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4277,7 +4442,7 @@ func (x *GetRateHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRateHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetRateHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_rawDescGZIP(), []int{72}
+	return file_api_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetRateHistoryResponse) GetRun() int32 {
@@ -4377,11 +4542,23 @@ const file_api_proto_rawDesc = "" +
 	"\x17GetProcessStatesRequest\"N\n" +
 	"\x18GetProcessStatesResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\x18\n" +
-	"\x16RestartServicesRequest\"M\n" +
-	"\x17RestartServicesResponse\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xd9\x01\n" +
+	"\x16RestartServicesRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x124\n" +
+	"\x16expected_idle_revision\x18\x02 \x01(\tR\x14expectedIdleRevision\x127\n" +
+	"\x18expected_run_instance_id\x18\x03 \x01(\tR\x15expectedRunInstanceId\x121\n" +
+	"\x14recover_unresponsive\x18\x04 \x01(\bR\x13recoverUnresponsive\"p\n" +
+	"\x17RestartServicesResponse\x12!\n" +
+	"\foperation_id\x18\x03 \x01(\tR\voperationId\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\xa0\x02\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\x7f\n" +
+	"\x13RestartTargetStatus\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04host\x18\x02 \x01(\tR\x04host\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xca\x02\n" +
 	"\x03GDC\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4394,7 +4571,8 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\t \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\n" +
 	" \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\"\x9d\x02\n" +
+	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\f \x01(\tR\x0erestartSshHost\"\xc7\x02\n" +
 	"\x10CreateGDCRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
@@ -4406,7 +4584,8 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\b \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\t \x01(\x05R\bgrpcPort\x12'\n" +
 	"\x0fprometheus_port\x18\n" +
-	" \x01(\x05R\x0eprometheusPort\"G\n" +
+	" \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\v \x01(\tR\x0erestartSshHost\"G\n" +
 	"\x11CreateGDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\x10\n" +
@@ -4416,7 +4595,7 @@ const file_api_proto_rawDesc = "" +
 	"\rGetGDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\"3\n" +
 	"\x0eGetGDCResponse\x12!\n" +
-	"\x03gdc\x18\x01 \x01(\v2\x0f.apiService.GDCR\x03gdc\"\xad\x02\n" +
+	"\x03gdc\x18\x01 \x01(\v2\x0f.apiService.GDCR\x03gdc\"\xf1\x02\n" +
 	"\x10UpdateGDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4429,7 +4608,9 @@ const file_api_proto_rawDesc = "" +
 	"\x06decode\x18\t \x01(\bR\x06decode\x12\x1b\n" +
 	"\tgrpc_port\x18\n" +
 	" \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\v \x01(\x05R\x0eprometheusPort\x12-\n" +
+	"\x10restart_ssh_host\x18\f \x01(\tH\x00R\x0erestartSshHost\x88\x01\x01B\x13\n" +
+	"\x11_restart_ssh_host\"G\n" +
 	"\x11UpdateGDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\"\n" +
@@ -4445,7 +4626,7 @@ const file_api_proto_rawDesc = "" +
 	"\ahost_ip\x18\x04 \x01(\tR\x06hostIp\x12\x1b\n" +
 	"\thost_port\x18\x05 \x01(\x05R\bhostPort\x12\x15\n" +
 	"\x06ldc_id\x18\x06 \x01(\x05R\x05ldcId\x12\x18\n" +
-	"\aenabled\x18\a \x01(\bR\aenabled\"\xec\x01\n" +
+	"\aenabled\x18\a \x01(\bR\aenabled\"\x96\x02\n" +
 	"\x03LDC\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4456,14 +4637,16 @@ const file_api_proto_rawDesc = "" +
 	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\x125\n" +
 	"\n" +
 	"equipments\x18\b \x03(\v2\x15.apiService.EquipmentR\n" +
-	"equipments\"\xb2\x01\n" +
+	"equipments\x12(\n" +
+	"\x10restart_ssh_host\x18\t \x01(\tR\x0erestartSshHost\"\xdc\x01\n" +
 	"\x10CreateLDCRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x0e\n" +
 	"\x02ip\x18\x03 \x01(\tR\x02ip\x12\x18\n" +
 	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1b\n" +
 	"\tgrpc_port\x18\x05 \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\x06 \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\x06 \x01(\x05R\x0eprometheusPort\x12(\n" +
+	"\x10restart_ssh_host\x18\a \x01(\tR\x0erestartSshHost\"G\n" +
 	"\x11CreateLDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\x10\n" +
@@ -4473,7 +4656,7 @@ const file_api_proto_rawDesc = "" +
 	"\rGetLDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\"3\n" +
 	"\x0eGetLDCResponse\x12!\n" +
-	"\x03ldc\x18\x01 \x01(\v2\x0f.apiService.LDCR\x03ldc\"\xc2\x01\n" +
+	"\x03ldc\x18\x01 \x01(\v2\x0f.apiService.LDCR\x03ldc\"\x86\x02\n" +
 	"\x10UpdateLDCRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4481,7 +4664,9 @@ const file_api_proto_rawDesc = "" +
 	"\x02ip\x18\x04 \x01(\tR\x02ip\x12\x18\n" +
 	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x1b\n" +
 	"\tgrpc_port\x18\x06 \x01(\x05R\bgrpcPort\x12'\n" +
-	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\"G\n" +
+	"\x0fprometheus_port\x18\a \x01(\x05R\x0eprometheusPort\x12-\n" +
+	"\x10restart_ssh_host\x18\b \x01(\tH\x00R\x0erestartSshHost\x88\x01\x01B\x13\n" +
+	"\x11_restart_ssh_host\"G\n" +
 	"\x11UpdateLDCResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\"\n" +
@@ -4741,173 +4926,174 @@ func file_api_proto_rawDescGZIP() []byte {
 	return file_api_proto_rawDescData
 }
 
-var file_api_proto_msgTypes = make([]protoimpl.MessageInfo, 74)
+var file_api_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
 var file_api_proto_goTypes = []any{
 	(*SuccessResponse)(nil),                    // 0: apiService.SuccessResponse
 	(*GetProcessStatesRequest)(nil),            // 1: apiService.GetProcessStatesRequest
 	(*GetProcessStatesResponse)(nil),           // 2: apiService.GetProcessStatesResponse
 	(*RestartServicesRequest)(nil),             // 3: apiService.RestartServicesRequest
 	(*RestartServicesResponse)(nil),            // 4: apiService.RestartServicesResponse
-	(*GDC)(nil),                                // 5: apiService.GDC
-	(*CreateGDCRequest)(nil),                   // 6: apiService.CreateGDCRequest
-	(*CreateGDCResponse)(nil),                  // 7: apiService.CreateGDCResponse
-	(*GetGDCsRequest)(nil),                     // 8: apiService.GetGDCsRequest
-	(*GetGDCsResponse)(nil),                    // 9: apiService.GetGDCsResponse
-	(*GetGDCRequest)(nil),                      // 10: apiService.GetGDCRequest
-	(*GetGDCResponse)(nil),                     // 11: apiService.GetGDCResponse
-	(*UpdateGDCRequest)(nil),                   // 12: apiService.UpdateGDCRequest
-	(*UpdateGDCResponse)(nil),                  // 13: apiService.UpdateGDCResponse
-	(*DeleteGDCRequest)(nil),                   // 14: apiService.DeleteGDCRequest
-	(*DeleteGDCResponse)(nil),                  // 15: apiService.DeleteGDCResponse
-	(*Equipment)(nil),                          // 16: apiService.Equipment
-	(*LDC)(nil),                                // 17: apiService.LDC
-	(*CreateLDCRequest)(nil),                   // 18: apiService.CreateLDCRequest
-	(*CreateLDCResponse)(nil),                  // 19: apiService.CreateLDCResponse
-	(*GetLDCsRequest)(nil),                     // 20: apiService.GetLDCsRequest
-	(*GetLDCsResponse)(nil),                    // 21: apiService.GetLDCsResponse
-	(*GetLDCRequest)(nil),                      // 22: apiService.GetLDCRequest
-	(*GetLDCResponse)(nil),                     // 23: apiService.GetLDCResponse
-	(*UpdateLDCRequest)(nil),                   // 24: apiService.UpdateLDCRequest
-	(*UpdateLDCResponse)(nil),                  // 25: apiService.UpdateLDCResponse
-	(*DeleteLDCRequest)(nil),                   // 26: apiService.DeleteLDCRequest
-	(*DeleteLDCResponse)(nil),                  // 27: apiService.DeleteLDCResponse
-	(*CreateEquipmentRequest)(nil),             // 28: apiService.CreateEquipmentRequest
-	(*CreateEquipmentResponse)(nil),            // 29: apiService.CreateEquipmentResponse
-	(*GetEquipmentsRequest)(nil),               // 30: apiService.GetEquipmentsRequest
-	(*GetEquipmentsResponse)(nil),              // 31: apiService.GetEquipmentsResponse
-	(*GetEquipmentRequest)(nil),                // 32: apiService.GetEquipmentRequest
-	(*GetEquipmentResponse)(nil),               // 33: apiService.GetEquipmentResponse
-	(*UpdateEquipmentRequest)(nil),             // 34: apiService.UpdateEquipmentRequest
-	(*UpdateEquipmentResponse)(nil),            // 35: apiService.UpdateEquipmentResponse
-	(*DeleteEquipmentRequest)(nil),             // 36: apiService.DeleteEquipmentRequest
-	(*DeleteEquipmentResponse)(nil),            // 37: apiService.DeleteEquipmentResponse
-	(*DecoderConfiguration)(nil),               // 38: apiService.DecoderConfiguration
-	(*GetDecoderConfigurationRequest)(nil),     // 39: apiService.GetDecoderConfigurationRequest
-	(*GetDecoderConfigurationResponse)(nil),    // 40: apiService.GetDecoderConfigurationResponse
-	(*UpdateDecoderConfigurationRequest)(nil),  // 41: apiService.UpdateDecoderConfigurationRequest
-	(*UpdateDecoderConfigurationResponse)(nil), // 42: apiService.UpdateDecoderConfigurationResponse
-	(*TopiConfiguration)(nil),                  // 43: apiService.TopiConfiguration
-	(*GetTopiConfigurationRequest)(nil),        // 44: apiService.GetTopiConfigurationRequest
-	(*GetTopiConfigurationResponse)(nil),       // 45: apiService.GetTopiConfigurationResponse
-	(*UpdateTopiConfigurationRequest)(nil),     // 46: apiService.UpdateTopiConfigurationRequest
-	(*UpdateTopiConfigurationResponse)(nil),    // 47: apiService.UpdateTopiConfigurationResponse
-	(*TopiAvailableConfiguration)(nil),         // 48: apiService.TopiAvailableConfiguration
-	(*ListTopiConfigurationsRequest)(nil),      // 49: apiService.ListTopiConfigurationsRequest
-	(*ListTopiConfigurationsResponse)(nil),     // 50: apiService.ListTopiConfigurationsResponse
-	(*GetRunNumberRequest)(nil),                // 51: apiService.GetRunNumberRequest
-	(*GetRunNumberResponse)(nil),               // 52: apiService.GetRunNumberResponse
-	(*DisabledWarning)(nil),                    // 53: apiService.DisabledWarning
-	(*CheckDisabledRequest)(nil),               // 54: apiService.CheckDisabledRequest
-	(*CheckDisabledResponse)(nil),              // 55: apiService.CheckDisabledResponse
-	(*GetTokenRequest)(nil),                    // 56: apiService.GetTokenRequest
-	(*GetTokenResponse)(nil),                   // 57: apiService.GetTokenResponse
-	(*TestDevice)(nil),                         // 58: apiService.TestDevice
-	(*TestDeviceStatistics)(nil),               // 59: apiService.TestDeviceStatistics
-	(*StartTestDevicesRequest)(nil),            // 60: apiService.StartTestDevicesRequest
-	(*StartTestDevicesResponse)(nil),           // 61: apiService.StartTestDevicesResponse
-	(*StopTestDevicesRequest)(nil),             // 62: apiService.StopTestDevicesRequest
-	(*StopTestDevicesResponse)(nil),            // 63: apiService.StopTestDevicesResponse
-	(*GetTestDevicesStatesRequest)(nil),        // 64: apiService.GetTestDevicesStatesRequest
-	(*GetTestDevicesStatesResponse)(nil),       // 65: apiService.GetTestDevicesStatesResponse
-	(*ListTestDevicesRequest)(nil),             // 66: apiService.ListTestDevicesRequest
-	(*ListTestDevicesResponse)(nil),            // 67: apiService.ListTestDevicesResponse
-	(*GetTestDeviceStatisticsRequest)(nil),     // 68: apiService.GetTestDeviceStatisticsRequest
-	(*GetTestDeviceStatisticsResponse)(nil),    // 69: apiService.GetTestDeviceStatisticsResponse
-	(*GetRateHistoryRequest)(nil),              // 70: apiService.GetRateHistoryRequest
-	(*RateHistoryBin)(nil),                     // 71: apiService.RateHistoryBin
-	(*GetRateHistoryResponse)(nil),             // 72: apiService.GetRateHistoryResponse
-	nil,                                        // 73: apiService.GetTestDevicesStatesResponse.StatesEntry
-	(*timestamppb.Timestamp)(nil),              // 74: google.protobuf.Timestamp
+	(*RestartTargetStatus)(nil),                // 5: apiService.RestartTargetStatus
+	(*GDC)(nil),                                // 6: apiService.GDC
+	(*CreateGDCRequest)(nil),                   // 7: apiService.CreateGDCRequest
+	(*CreateGDCResponse)(nil),                  // 8: apiService.CreateGDCResponse
+	(*GetGDCsRequest)(nil),                     // 9: apiService.GetGDCsRequest
+	(*GetGDCsResponse)(nil),                    // 10: apiService.GetGDCsResponse
+	(*GetGDCRequest)(nil),                      // 11: apiService.GetGDCRequest
+	(*GetGDCResponse)(nil),                     // 12: apiService.GetGDCResponse
+	(*UpdateGDCRequest)(nil),                   // 13: apiService.UpdateGDCRequest
+	(*UpdateGDCResponse)(nil),                  // 14: apiService.UpdateGDCResponse
+	(*DeleteGDCRequest)(nil),                   // 15: apiService.DeleteGDCRequest
+	(*DeleteGDCResponse)(nil),                  // 16: apiService.DeleteGDCResponse
+	(*Equipment)(nil),                          // 17: apiService.Equipment
+	(*LDC)(nil),                                // 18: apiService.LDC
+	(*CreateLDCRequest)(nil),                   // 19: apiService.CreateLDCRequest
+	(*CreateLDCResponse)(nil),                  // 20: apiService.CreateLDCResponse
+	(*GetLDCsRequest)(nil),                     // 21: apiService.GetLDCsRequest
+	(*GetLDCsResponse)(nil),                    // 22: apiService.GetLDCsResponse
+	(*GetLDCRequest)(nil),                      // 23: apiService.GetLDCRequest
+	(*GetLDCResponse)(nil),                     // 24: apiService.GetLDCResponse
+	(*UpdateLDCRequest)(nil),                   // 25: apiService.UpdateLDCRequest
+	(*UpdateLDCResponse)(nil),                  // 26: apiService.UpdateLDCResponse
+	(*DeleteLDCRequest)(nil),                   // 27: apiService.DeleteLDCRequest
+	(*DeleteLDCResponse)(nil),                  // 28: apiService.DeleteLDCResponse
+	(*CreateEquipmentRequest)(nil),             // 29: apiService.CreateEquipmentRequest
+	(*CreateEquipmentResponse)(nil),            // 30: apiService.CreateEquipmentResponse
+	(*GetEquipmentsRequest)(nil),               // 31: apiService.GetEquipmentsRequest
+	(*GetEquipmentsResponse)(nil),              // 32: apiService.GetEquipmentsResponse
+	(*GetEquipmentRequest)(nil),                // 33: apiService.GetEquipmentRequest
+	(*GetEquipmentResponse)(nil),               // 34: apiService.GetEquipmentResponse
+	(*UpdateEquipmentRequest)(nil),             // 35: apiService.UpdateEquipmentRequest
+	(*UpdateEquipmentResponse)(nil),            // 36: apiService.UpdateEquipmentResponse
+	(*DeleteEquipmentRequest)(nil),             // 37: apiService.DeleteEquipmentRequest
+	(*DeleteEquipmentResponse)(nil),            // 38: apiService.DeleteEquipmentResponse
+	(*DecoderConfiguration)(nil),               // 39: apiService.DecoderConfiguration
+	(*GetDecoderConfigurationRequest)(nil),     // 40: apiService.GetDecoderConfigurationRequest
+	(*GetDecoderConfigurationResponse)(nil),    // 41: apiService.GetDecoderConfigurationResponse
+	(*UpdateDecoderConfigurationRequest)(nil),  // 42: apiService.UpdateDecoderConfigurationRequest
+	(*UpdateDecoderConfigurationResponse)(nil), // 43: apiService.UpdateDecoderConfigurationResponse
+	(*TopiConfiguration)(nil),                  // 44: apiService.TopiConfiguration
+	(*GetTopiConfigurationRequest)(nil),        // 45: apiService.GetTopiConfigurationRequest
+	(*GetTopiConfigurationResponse)(nil),       // 46: apiService.GetTopiConfigurationResponse
+	(*UpdateTopiConfigurationRequest)(nil),     // 47: apiService.UpdateTopiConfigurationRequest
+	(*UpdateTopiConfigurationResponse)(nil),    // 48: apiService.UpdateTopiConfigurationResponse
+	(*TopiAvailableConfiguration)(nil),         // 49: apiService.TopiAvailableConfiguration
+	(*ListTopiConfigurationsRequest)(nil),      // 50: apiService.ListTopiConfigurationsRequest
+	(*ListTopiConfigurationsResponse)(nil),     // 51: apiService.ListTopiConfigurationsResponse
+	(*GetRunNumberRequest)(nil),                // 52: apiService.GetRunNumberRequest
+	(*GetRunNumberResponse)(nil),               // 53: apiService.GetRunNumberResponse
+	(*DisabledWarning)(nil),                    // 54: apiService.DisabledWarning
+	(*CheckDisabledRequest)(nil),               // 55: apiService.CheckDisabledRequest
+	(*CheckDisabledResponse)(nil),              // 56: apiService.CheckDisabledResponse
+	(*GetTokenRequest)(nil),                    // 57: apiService.GetTokenRequest
+	(*GetTokenResponse)(nil),                   // 58: apiService.GetTokenResponse
+	(*TestDevice)(nil),                         // 59: apiService.TestDevice
+	(*TestDeviceStatistics)(nil),               // 60: apiService.TestDeviceStatistics
+	(*StartTestDevicesRequest)(nil),            // 61: apiService.StartTestDevicesRequest
+	(*StartTestDevicesResponse)(nil),           // 62: apiService.StartTestDevicesResponse
+	(*StopTestDevicesRequest)(nil),             // 63: apiService.StopTestDevicesRequest
+	(*StopTestDevicesResponse)(nil),            // 64: apiService.StopTestDevicesResponse
+	(*GetTestDevicesStatesRequest)(nil),        // 65: apiService.GetTestDevicesStatesRequest
+	(*GetTestDevicesStatesResponse)(nil),       // 66: apiService.GetTestDevicesStatesResponse
+	(*ListTestDevicesRequest)(nil),             // 67: apiService.ListTestDevicesRequest
+	(*ListTestDevicesResponse)(nil),            // 68: apiService.ListTestDevicesResponse
+	(*GetTestDeviceStatisticsRequest)(nil),     // 69: apiService.GetTestDeviceStatisticsRequest
+	(*GetTestDeviceStatisticsResponse)(nil),    // 70: apiService.GetTestDeviceStatisticsResponse
+	(*GetRateHistoryRequest)(nil),              // 71: apiService.GetRateHistoryRequest
+	(*RateHistoryBin)(nil),                     // 72: apiService.RateHistoryBin
+	(*GetRateHistoryResponse)(nil),             // 73: apiService.GetRateHistoryResponse
+	nil,                                        // 74: apiService.GetTestDevicesStatesResponse.StatesEntry
+	(*timestamppb.Timestamp)(nil),              // 75: google.protobuf.Timestamp
 }
 var file_api_proto_depIdxs = []int32{
-	5,  // 0: apiService.GetGDCsResponse.gdcs:type_name -> apiService.GDC
-	5,  // 1: apiService.GetGDCResponse.gdc:type_name -> apiService.GDC
-	16, // 2: apiService.LDC.equipments:type_name -> apiService.Equipment
-	17, // 3: apiService.GetLDCsResponse.ldcs:type_name -> apiService.LDC
-	17, // 4: apiService.GetLDCResponse.ldc:type_name -> apiService.LDC
-	16, // 5: apiService.GetEquipmentsResponse.equipments:type_name -> apiService.Equipment
-	16, // 6: apiService.GetEquipmentResponse.equipment:type_name -> apiService.Equipment
-	38, // 7: apiService.GetDecoderConfigurationResponse.configuration:type_name -> apiService.DecoderConfiguration
-	38, // 8: apiService.UpdateDecoderConfigurationRequest.configuration:type_name -> apiService.DecoderConfiguration
-	43, // 9: apiService.GetTopiConfigurationResponse.configuration:type_name -> apiService.TopiConfiguration
-	43, // 10: apiService.UpdateTopiConfigurationRequest.configuration:type_name -> apiService.TopiConfiguration
-	48, // 11: apiService.ListTopiConfigurationsResponse.configurations:type_name -> apiService.TopiAvailableConfiguration
-	53, // 12: apiService.CheckDisabledResponse.warnings:type_name -> apiService.DisabledWarning
-	73, // 13: apiService.GetTestDevicesStatesResponse.states:type_name -> apiService.GetTestDevicesStatesResponse.StatesEntry
-	58, // 14: apiService.ListTestDevicesResponse.devices:type_name -> apiService.TestDevice
-	59, // 15: apiService.GetTestDeviceStatisticsResponse.statistics:type_name -> apiService.TestDeviceStatistics
-	74, // 16: apiService.GetRateHistoryRequest.from:type_name -> google.protobuf.Timestamp
-	74, // 17: apiService.GetRateHistoryRequest.to:type_name -> google.protobuf.Timestamp
-	74, // 18: apiService.RateHistoryBin.start:type_name -> google.protobuf.Timestamp
-	74, // 19: apiService.RateHistoryBin.end:type_name -> google.protobuf.Timestamp
-	74, // 20: apiService.GetRateHistoryResponse.run_start:type_name -> google.protobuf.Timestamp
-	74, // 21: apiService.GetRateHistoryResponse.run_stop:type_name -> google.protobuf.Timestamp
-	74, // 22: apiService.GetRateHistoryResponse.from:type_name -> google.protobuf.Timestamp
-	74, // 23: apiService.GetRateHistoryResponse.to:type_name -> google.protobuf.Timestamp
-	74, // 24: apiService.GetRateHistoryResponse.latest_sample:type_name -> google.protobuf.Timestamp
-	71, // 25: apiService.GetRateHistoryResponse.bins:type_name -> apiService.RateHistoryBin
+	6,  // 0: apiService.GetGDCsResponse.gdcs:type_name -> apiService.GDC
+	6,  // 1: apiService.GetGDCResponse.gdc:type_name -> apiService.GDC
+	17, // 2: apiService.LDC.equipments:type_name -> apiService.Equipment
+	18, // 3: apiService.GetLDCsResponse.ldcs:type_name -> apiService.LDC
+	18, // 4: apiService.GetLDCResponse.ldc:type_name -> apiService.LDC
+	17, // 5: apiService.GetEquipmentsResponse.equipments:type_name -> apiService.Equipment
+	17, // 6: apiService.GetEquipmentResponse.equipment:type_name -> apiService.Equipment
+	39, // 7: apiService.GetDecoderConfigurationResponse.configuration:type_name -> apiService.DecoderConfiguration
+	39, // 8: apiService.UpdateDecoderConfigurationRequest.configuration:type_name -> apiService.DecoderConfiguration
+	44, // 9: apiService.GetTopiConfigurationResponse.configuration:type_name -> apiService.TopiConfiguration
+	44, // 10: apiService.UpdateTopiConfigurationRequest.configuration:type_name -> apiService.TopiConfiguration
+	49, // 11: apiService.ListTopiConfigurationsResponse.configurations:type_name -> apiService.TopiAvailableConfiguration
+	54, // 12: apiService.CheckDisabledResponse.warnings:type_name -> apiService.DisabledWarning
+	74, // 13: apiService.GetTestDevicesStatesResponse.states:type_name -> apiService.GetTestDevicesStatesResponse.StatesEntry
+	59, // 14: apiService.ListTestDevicesResponse.devices:type_name -> apiService.TestDevice
+	60, // 15: apiService.GetTestDeviceStatisticsResponse.statistics:type_name -> apiService.TestDeviceStatistics
+	75, // 16: apiService.GetRateHistoryRequest.from:type_name -> google.protobuf.Timestamp
+	75, // 17: apiService.GetRateHistoryRequest.to:type_name -> google.protobuf.Timestamp
+	75, // 18: apiService.RateHistoryBin.start:type_name -> google.protobuf.Timestamp
+	75, // 19: apiService.RateHistoryBin.end:type_name -> google.protobuf.Timestamp
+	75, // 20: apiService.GetRateHistoryResponse.run_start:type_name -> google.protobuf.Timestamp
+	75, // 21: apiService.GetRateHistoryResponse.run_stop:type_name -> google.protobuf.Timestamp
+	75, // 22: apiService.GetRateHistoryResponse.from:type_name -> google.protobuf.Timestamp
+	75, // 23: apiService.GetRateHistoryResponse.to:type_name -> google.protobuf.Timestamp
+	75, // 24: apiService.GetRateHistoryResponse.latest_sample:type_name -> google.protobuf.Timestamp
+	72, // 25: apiService.GetRateHistoryResponse.bins:type_name -> apiService.RateHistoryBin
 	1,  // 26: apiService.DuckAPI.GetProcessStates:input_type -> apiService.GetProcessStatesRequest
 	3,  // 27: apiService.DuckAPI.RestartServices:input_type -> apiService.RestartServicesRequest
-	6,  // 28: apiService.DuckAPI.CreateGDC:input_type -> apiService.CreateGDCRequest
-	8,  // 29: apiService.DuckAPI.GetGDCs:input_type -> apiService.GetGDCsRequest
-	10, // 30: apiService.DuckAPI.GetGDC:input_type -> apiService.GetGDCRequest
-	12, // 31: apiService.DuckAPI.UpdateGDC:input_type -> apiService.UpdateGDCRequest
-	14, // 32: apiService.DuckAPI.DeleteGDC:input_type -> apiService.DeleteGDCRequest
-	18, // 33: apiService.DuckAPI.CreateLDC:input_type -> apiService.CreateLDCRequest
-	20, // 34: apiService.DuckAPI.GetLDCs:input_type -> apiService.GetLDCsRequest
-	22, // 35: apiService.DuckAPI.GetLDC:input_type -> apiService.GetLDCRequest
-	24, // 36: apiService.DuckAPI.UpdateLDC:input_type -> apiService.UpdateLDCRequest
-	26, // 37: apiService.DuckAPI.DeleteLDC:input_type -> apiService.DeleteLDCRequest
-	28, // 38: apiService.DuckAPI.CreateEquipment:input_type -> apiService.CreateEquipmentRequest
-	30, // 39: apiService.DuckAPI.GetEquipments:input_type -> apiService.GetEquipmentsRequest
-	32, // 40: apiService.DuckAPI.GetEquipment:input_type -> apiService.GetEquipmentRequest
-	34, // 41: apiService.DuckAPI.UpdateEquipment:input_type -> apiService.UpdateEquipmentRequest
-	36, // 42: apiService.DuckAPI.DeleteEquipment:input_type -> apiService.DeleteEquipmentRequest
-	39, // 43: apiService.DuckAPI.GetDecoderConfiguration:input_type -> apiService.GetDecoderConfigurationRequest
-	41, // 44: apiService.DuckAPI.UpdateDecoderConfiguration:input_type -> apiService.UpdateDecoderConfigurationRequest
-	44, // 45: apiService.DuckAPI.GetTopiConfiguration:input_type -> apiService.GetTopiConfigurationRequest
-	46, // 46: apiService.DuckAPI.UpdateTopiConfiguration:input_type -> apiService.UpdateTopiConfigurationRequest
-	49, // 47: apiService.DuckAPI.ListTopiConfigurations:input_type -> apiService.ListTopiConfigurationsRequest
-	70, // 48: apiService.DuckAPI.GetRateHistory:input_type -> apiService.GetRateHistoryRequest
-	51, // 49: apiService.DuckAPI.GetRunNumber:input_type -> apiService.GetRunNumberRequest
-	54, // 50: apiService.DuckAPI.CheckDisabled:input_type -> apiService.CheckDisabledRequest
-	56, // 51: apiService.DuckAPI.GetToken:input_type -> apiService.GetTokenRequest
-	60, // 52: apiService.DuckAPI.StartTestDevices:input_type -> apiService.StartTestDevicesRequest
-	62, // 53: apiService.DuckAPI.StopTestDevices:input_type -> apiService.StopTestDevicesRequest
-	64, // 54: apiService.DuckAPI.GetTestDevicesStates:input_type -> apiService.GetTestDevicesStatesRequest
-	66, // 55: apiService.DuckAPI.ListTestDevices:input_type -> apiService.ListTestDevicesRequest
-	68, // 56: apiService.DuckAPI.GetTestDeviceStatistics:input_type -> apiService.GetTestDeviceStatisticsRequest
+	7,  // 28: apiService.DuckAPI.CreateGDC:input_type -> apiService.CreateGDCRequest
+	9,  // 29: apiService.DuckAPI.GetGDCs:input_type -> apiService.GetGDCsRequest
+	11, // 30: apiService.DuckAPI.GetGDC:input_type -> apiService.GetGDCRequest
+	13, // 31: apiService.DuckAPI.UpdateGDC:input_type -> apiService.UpdateGDCRequest
+	15, // 32: apiService.DuckAPI.DeleteGDC:input_type -> apiService.DeleteGDCRequest
+	19, // 33: apiService.DuckAPI.CreateLDC:input_type -> apiService.CreateLDCRequest
+	21, // 34: apiService.DuckAPI.GetLDCs:input_type -> apiService.GetLDCsRequest
+	23, // 35: apiService.DuckAPI.GetLDC:input_type -> apiService.GetLDCRequest
+	25, // 36: apiService.DuckAPI.UpdateLDC:input_type -> apiService.UpdateLDCRequest
+	27, // 37: apiService.DuckAPI.DeleteLDC:input_type -> apiService.DeleteLDCRequest
+	29, // 38: apiService.DuckAPI.CreateEquipment:input_type -> apiService.CreateEquipmentRequest
+	31, // 39: apiService.DuckAPI.GetEquipments:input_type -> apiService.GetEquipmentsRequest
+	33, // 40: apiService.DuckAPI.GetEquipment:input_type -> apiService.GetEquipmentRequest
+	35, // 41: apiService.DuckAPI.UpdateEquipment:input_type -> apiService.UpdateEquipmentRequest
+	37, // 42: apiService.DuckAPI.DeleteEquipment:input_type -> apiService.DeleteEquipmentRequest
+	40, // 43: apiService.DuckAPI.GetDecoderConfiguration:input_type -> apiService.GetDecoderConfigurationRequest
+	42, // 44: apiService.DuckAPI.UpdateDecoderConfiguration:input_type -> apiService.UpdateDecoderConfigurationRequest
+	45, // 45: apiService.DuckAPI.GetTopiConfiguration:input_type -> apiService.GetTopiConfigurationRequest
+	47, // 46: apiService.DuckAPI.UpdateTopiConfiguration:input_type -> apiService.UpdateTopiConfigurationRequest
+	50, // 47: apiService.DuckAPI.ListTopiConfigurations:input_type -> apiService.ListTopiConfigurationsRequest
+	71, // 48: apiService.DuckAPI.GetRateHistory:input_type -> apiService.GetRateHistoryRequest
+	52, // 49: apiService.DuckAPI.GetRunNumber:input_type -> apiService.GetRunNumberRequest
+	55, // 50: apiService.DuckAPI.CheckDisabled:input_type -> apiService.CheckDisabledRequest
+	57, // 51: apiService.DuckAPI.GetToken:input_type -> apiService.GetTokenRequest
+	61, // 52: apiService.DuckAPI.StartTestDevices:input_type -> apiService.StartTestDevicesRequest
+	63, // 53: apiService.DuckAPI.StopTestDevices:input_type -> apiService.StopTestDevicesRequest
+	65, // 54: apiService.DuckAPI.GetTestDevicesStates:input_type -> apiService.GetTestDevicesStatesRequest
+	67, // 55: apiService.DuckAPI.ListTestDevices:input_type -> apiService.ListTestDevicesRequest
+	69, // 56: apiService.DuckAPI.GetTestDeviceStatistics:input_type -> apiService.GetTestDeviceStatisticsRequest
 	2,  // 57: apiService.DuckAPI.GetProcessStates:output_type -> apiService.GetProcessStatesResponse
 	4,  // 58: apiService.DuckAPI.RestartServices:output_type -> apiService.RestartServicesResponse
-	7,  // 59: apiService.DuckAPI.CreateGDC:output_type -> apiService.CreateGDCResponse
-	9,  // 60: apiService.DuckAPI.GetGDCs:output_type -> apiService.GetGDCsResponse
-	11, // 61: apiService.DuckAPI.GetGDC:output_type -> apiService.GetGDCResponse
-	13, // 62: apiService.DuckAPI.UpdateGDC:output_type -> apiService.UpdateGDCResponse
-	15, // 63: apiService.DuckAPI.DeleteGDC:output_type -> apiService.DeleteGDCResponse
-	19, // 64: apiService.DuckAPI.CreateLDC:output_type -> apiService.CreateLDCResponse
-	21, // 65: apiService.DuckAPI.GetLDCs:output_type -> apiService.GetLDCsResponse
-	23, // 66: apiService.DuckAPI.GetLDC:output_type -> apiService.GetLDCResponse
-	25, // 67: apiService.DuckAPI.UpdateLDC:output_type -> apiService.UpdateLDCResponse
-	27, // 68: apiService.DuckAPI.DeleteLDC:output_type -> apiService.DeleteLDCResponse
-	29, // 69: apiService.DuckAPI.CreateEquipment:output_type -> apiService.CreateEquipmentResponse
-	31, // 70: apiService.DuckAPI.GetEquipments:output_type -> apiService.GetEquipmentsResponse
-	33, // 71: apiService.DuckAPI.GetEquipment:output_type -> apiService.GetEquipmentResponse
-	35, // 72: apiService.DuckAPI.UpdateEquipment:output_type -> apiService.UpdateEquipmentResponse
-	37, // 73: apiService.DuckAPI.DeleteEquipment:output_type -> apiService.DeleteEquipmentResponse
-	40, // 74: apiService.DuckAPI.GetDecoderConfiguration:output_type -> apiService.GetDecoderConfigurationResponse
-	42, // 75: apiService.DuckAPI.UpdateDecoderConfiguration:output_type -> apiService.UpdateDecoderConfigurationResponse
-	45, // 76: apiService.DuckAPI.GetTopiConfiguration:output_type -> apiService.GetTopiConfigurationResponse
-	47, // 77: apiService.DuckAPI.UpdateTopiConfiguration:output_type -> apiService.UpdateTopiConfigurationResponse
-	50, // 78: apiService.DuckAPI.ListTopiConfigurations:output_type -> apiService.ListTopiConfigurationsResponse
-	72, // 79: apiService.DuckAPI.GetRateHistory:output_type -> apiService.GetRateHistoryResponse
-	52, // 80: apiService.DuckAPI.GetRunNumber:output_type -> apiService.GetRunNumberResponse
-	55, // 81: apiService.DuckAPI.CheckDisabled:output_type -> apiService.CheckDisabledResponse
-	57, // 82: apiService.DuckAPI.GetToken:output_type -> apiService.GetTokenResponse
-	61, // 83: apiService.DuckAPI.StartTestDevices:output_type -> apiService.StartTestDevicesResponse
-	63, // 84: apiService.DuckAPI.StopTestDevices:output_type -> apiService.StopTestDevicesResponse
-	65, // 85: apiService.DuckAPI.GetTestDevicesStates:output_type -> apiService.GetTestDevicesStatesResponse
-	67, // 86: apiService.DuckAPI.ListTestDevices:output_type -> apiService.ListTestDevicesResponse
-	69, // 87: apiService.DuckAPI.GetTestDeviceStatistics:output_type -> apiService.GetTestDeviceStatisticsResponse
+	8,  // 59: apiService.DuckAPI.CreateGDC:output_type -> apiService.CreateGDCResponse
+	10, // 60: apiService.DuckAPI.GetGDCs:output_type -> apiService.GetGDCsResponse
+	12, // 61: apiService.DuckAPI.GetGDC:output_type -> apiService.GetGDCResponse
+	14, // 62: apiService.DuckAPI.UpdateGDC:output_type -> apiService.UpdateGDCResponse
+	16, // 63: apiService.DuckAPI.DeleteGDC:output_type -> apiService.DeleteGDCResponse
+	20, // 64: apiService.DuckAPI.CreateLDC:output_type -> apiService.CreateLDCResponse
+	22, // 65: apiService.DuckAPI.GetLDCs:output_type -> apiService.GetLDCsResponse
+	24, // 66: apiService.DuckAPI.GetLDC:output_type -> apiService.GetLDCResponse
+	26, // 67: apiService.DuckAPI.UpdateLDC:output_type -> apiService.UpdateLDCResponse
+	28, // 68: apiService.DuckAPI.DeleteLDC:output_type -> apiService.DeleteLDCResponse
+	30, // 69: apiService.DuckAPI.CreateEquipment:output_type -> apiService.CreateEquipmentResponse
+	32, // 70: apiService.DuckAPI.GetEquipments:output_type -> apiService.GetEquipmentsResponse
+	34, // 71: apiService.DuckAPI.GetEquipment:output_type -> apiService.GetEquipmentResponse
+	36, // 72: apiService.DuckAPI.UpdateEquipment:output_type -> apiService.UpdateEquipmentResponse
+	38, // 73: apiService.DuckAPI.DeleteEquipment:output_type -> apiService.DeleteEquipmentResponse
+	41, // 74: apiService.DuckAPI.GetDecoderConfiguration:output_type -> apiService.GetDecoderConfigurationResponse
+	43, // 75: apiService.DuckAPI.UpdateDecoderConfiguration:output_type -> apiService.UpdateDecoderConfigurationResponse
+	46, // 76: apiService.DuckAPI.GetTopiConfiguration:output_type -> apiService.GetTopiConfigurationResponse
+	48, // 77: apiService.DuckAPI.UpdateTopiConfiguration:output_type -> apiService.UpdateTopiConfigurationResponse
+	51, // 78: apiService.DuckAPI.ListTopiConfigurations:output_type -> apiService.ListTopiConfigurationsResponse
+	73, // 79: apiService.DuckAPI.GetRateHistory:output_type -> apiService.GetRateHistoryResponse
+	53, // 80: apiService.DuckAPI.GetRunNumber:output_type -> apiService.GetRunNumberResponse
+	56, // 81: apiService.DuckAPI.CheckDisabled:output_type -> apiService.CheckDisabledResponse
+	58, // 82: apiService.DuckAPI.GetToken:output_type -> apiService.GetTokenResponse
+	62, // 83: apiService.DuckAPI.StartTestDevices:output_type -> apiService.StartTestDevicesResponse
+	64, // 84: apiService.DuckAPI.StopTestDevices:output_type -> apiService.StopTestDevicesResponse
+	66, // 85: apiService.DuckAPI.GetTestDevicesStates:output_type -> apiService.GetTestDevicesStatesResponse
+	68, // 86: apiService.DuckAPI.ListTestDevices:output_type -> apiService.ListTestDevicesResponse
+	70, // 87: apiService.DuckAPI.GetTestDeviceStatistics:output_type -> apiService.GetTestDeviceStatisticsResponse
 	57, // [57:88] is the sub-list for method output_type
 	26, // [26:57] is the sub-list for method input_type
 	26, // [26:26] is the sub-list for extension type_name
@@ -4920,14 +5106,16 @@ func file_api_proto_init() {
 	if File_api_proto != nil {
 		return
 	}
-	file_api_proto_msgTypes[71].OneofWrappers = []any{}
+	file_api_proto_msgTypes[13].OneofWrappers = []any{}
+	file_api_proto_msgTypes[25].OneofWrappers = []any{}
+	file_api_proto_msgTypes[72].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_rawDesc), len(file_api_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   74,
+			NumMessages:   75,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

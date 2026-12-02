@@ -133,6 +133,28 @@ export class GetProcessStatesResponse extends Message<GetProcessStatesResponse> 
  * @generated from message apiService.RestartServicesRequest
  */
 export class RestartServicesRequest extends Message<RestartServicesRequest> {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId = "";
+
+  /**
+   * @generated from field: string expected_idle_revision = 2;
+   */
+  expectedIdleRevision = "";
+
+  /**
+   * Recovery of an active run must name the exact failing or stopping instance.
+   *
+   * @generated from field: string expected_run_instance_id = 3;
+   */
+  expectedRunInstanceId = "";
+
+  /**
+   * @generated from field: bool recover_unresponsive = 4;
+   */
+  recoverUnresponsive = false;
+
   constructor(data?: PartialMessage<RestartServicesRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -141,6 +163,10 @@ export class RestartServicesRequest extends Message<RestartServicesRequest> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "apiService.RestartServicesRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "expected_run_instance_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "recover_unresponsive", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestartServicesRequest {
@@ -165,6 +191,11 @@ export class RestartServicesRequest extends Message<RestartServicesRequest> {
  */
 export class RestartServicesResponse extends Message<RestartServicesResponse> {
   /**
+   * @generated from field: string operation_id = 3;
+   */
+  operationId = "";
+
+  /**
    * @generated from field: bool success = 1;
    */
   success = false;
@@ -182,6 +213,7 @@ export class RestartServicesResponse extends Message<RestartServicesResponse> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "apiService.RestartServicesResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 3, name: "operation_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 1, name: "success", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 2, name: "message", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
@@ -200,6 +232,67 @@ export class RestartServicesResponse extends Message<RestartServicesResponse> {
 
   static equals(a: RestartServicesResponse | PlainMessage<RestartServicesResponse> | undefined, b: RestartServicesResponse | PlainMessage<RestartServicesResponse> | undefined): boolean {
     return proto3.util.equals(RestartServicesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.RestartTargetStatus
+ */
+export class RestartTargetStatus extends Message<RestartTargetStatus> {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name = "";
+
+  /**
+   * @generated from field: string host = 2;
+   */
+  host = "";
+
+  /**
+   * @generated from field: string role = 3;
+   */
+  role = "";
+
+  /**
+   * @generated from field: string state = 4;
+   */
+  state = "";
+
+  /**
+   * @generated from field: string detail = 5;
+   */
+  detail = "";
+
+  constructor(data?: PartialMessage<RestartTargetStatus>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.RestartTargetStatus";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "role", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "detail", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RestartTargetStatus {
+    return new RestartTargetStatus().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RestartTargetStatus | PlainMessage<RestartTargetStatus> | undefined, b: RestartTargetStatus | PlainMessage<RestartTargetStatus> | undefined): boolean {
+    return proto3.util.equals(RestartTargetStatus, a, b);
   }
 }
 
@@ -262,6 +355,11 @@ export class GDC extends Message<GDC> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 12;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<GDC>) {
     super();
     proto3.util.initPartial(data, this);
@@ -281,6 +379,7 @@ export class GDC extends Message<GDC> {
     { no: 9, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 10, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 11, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 12, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GDC {
@@ -354,6 +453,11 @@ export class CreateGDCRequest extends Message<CreateGDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 11;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<CreateGDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -372,6 +476,7 @@ export class CreateGDCRequest extends Message<CreateGDCRequest> {
     { no: 8, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 9, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 10, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 11, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateGDCRequest {
@@ -635,6 +740,11 @@ export class UpdateGDCRequest extends Message<UpdateGDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: optional string restart_ssh_host = 12;
+   */
+  restartSshHost?: string;
+
   constructor(data?: PartialMessage<UpdateGDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -654,6 +764,7 @@ export class UpdateGDCRequest extends Message<UpdateGDCRequest> {
     { no: 9, name: "decode", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 10, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 11, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 12, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateGDCRequest {
@@ -913,6 +1024,11 @@ export class LDC extends Message<LDC> {
    */
   equipments: Equipment[] = [];
 
+  /**
+   * @generated from field: string restart_ssh_host = 9;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<LDC>) {
     super();
     proto3.util.initPartial(data, this);
@@ -929,6 +1045,7 @@ export class LDC extends Message<LDC> {
     { no: 6, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 7, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 8, name: "equipments", kind: "message", T: Equipment, repeated: true },
+    { no: 9, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): LDC {
@@ -982,6 +1099,11 @@ export class CreateLDCRequest extends Message<CreateLDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: string restart_ssh_host = 7;
+   */
+  restartSshHost = "";
+
   constructor(data?: PartialMessage<CreateLDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -996,6 +1118,7 @@ export class CreateLDCRequest extends Message<CreateLDCRequest> {
     { no: 4, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 5, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 6, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 7, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateLDCRequest {
@@ -1239,6 +1362,11 @@ export class UpdateLDCRequest extends Message<UpdateLDCRequest> {
    */
   prometheusPort = 0;
 
+  /**
+   * @generated from field: optional string restart_ssh_host = 8;
+   */
+  restartSshHost?: string;
+
   constructor(data?: PartialMessage<UpdateLDCRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -1254,6 +1382,7 @@ export class UpdateLDCRequest extends Message<UpdateLDCRequest> {
     { no: 5, name: "enabled", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 6, name: "grpc_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
     { no: 7, name: "prometheus_port", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+    { no: 8, name: "restart_ssh_host", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UpdateLDCRequest {

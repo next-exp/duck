@@ -250,18 +250,21 @@ func (x *InstanceQuery) GetRunInstanceId() string {
 }
 
 type RunOperation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
-	RunInstanceId string                 `protobuf:"bytes,3,opt,name=run_instance_id,json=runInstanceId,proto3" json:"run_instance_id,omitempty"`
-	RunNumber     int32                  `protobuf:"varint,4,opt,name=run_number,json=runNumber,proto3" json:"run_number,omitempty"`
-	Outcome       string                 `protobuf:"bytes,5,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Detail        string                 `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
-	AcceptedAt    string                 `protobuf:"bytes,7,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
-	UpdatedAt     string                 `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	OperationId   string                 `protobuf:"bytes,9,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	RequestId           string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Action              string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	RunInstanceId       string                 `protobuf:"bytes,3,opt,name=run_instance_id,json=runInstanceId,proto3" json:"run_instance_id,omitempty"`
+	RunNumber           int32                  `protobuf:"varint,4,opt,name=run_number,json=runNumber,proto3" json:"run_number,omitempty"`
+	Outcome             string                 `protobuf:"bytes,5,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Detail              string                 `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
+	AcceptedAt          string                 `protobuf:"bytes,7,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
+	UpdatedAt           string                 `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	OperationId         string                 `protobuf:"bytes,9,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	RestartTargets      []*RestartTargetStatus `protobuf:"bytes,10,rep,name=restart_targets,json=restartTargets,proto3" json:"restart_targets,omitempty"`
+	RestartEvents       []*StageEvent          `protobuf:"bytes,11,rep,name=restart_events,json=restartEvents,proto3" json:"restart_events,omitempty"`
+	RecoverUnresponsive bool                   `protobuf:"varint,12,opt,name=recover_unresponsive,json=recoverUnresponsive,proto3" json:"recover_unresponsive,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RunOperation) Reset() {
@@ -355,6 +358,27 @@ func (x *RunOperation) GetOperationId() string {
 		return x.OperationId
 	}
 	return ""
+}
+
+func (x *RunOperation) GetRestartTargets() []*RestartTargetStatus {
+	if x != nil {
+		return x.RestartTargets
+	}
+	return nil
+}
+
+func (x *RunOperation) GetRestartEvents() []*StageEvent {
+	if x != nil {
+		return x.RestartEvents
+	}
+	return nil
+}
+
+func (x *RunOperation) GetRecoverUnresponsive() bool {
+	if x != nil {
+		return x.RecoverUnresponsive
+	}
+	return false
 }
 
 type ServiceObservation struct {
@@ -810,7 +834,7 @@ var File_lifecycle_proto protoreflect.FileDescriptor
 const file_lifecycle_proto_rawDesc = "" +
 	"\n" +
 	"\x0flifecycle.proto\x12\n" +
-	"apiService\"\f\n" +
+	"apiService\x1a\tapi.proto\"\f\n" +
 	"\n" +
 	"StateQuery\"e\n" +
 	"\x0ePrepareRequest\x12\x1d\n" +
@@ -825,7 +849,7 @@ const file_lifecycle_proto_rawDesc = "" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\"7\n" +
 	"\rInstanceQuery\x12&\n" +
-	"\x0frun_instance_id\x18\x01 \x01(\tR\rrunInstanceId\"\xa1\x02\n" +
+	"\x0frun_instance_id\x18\x01 \x01(\tR\rrunInstanceId\"\xdd\x03\n" +
 	"\fRunOperation\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x16\n" +
@@ -839,7 +863,11 @@ const file_lifecycle_proto_rawDesc = "" +
 	"acceptedAt\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\b \x01(\tR\tupdatedAt\x12!\n" +
-	"\foperation_id\x18\t \x01(\tR\voperationId\"\xed\x03\n" +
+	"\foperation_id\x18\t \x01(\tR\voperationId\x12H\n" +
+	"\x0frestart_targets\x18\n" +
+	" \x03(\v2\x1f.apiService.RestartTargetStatusR\x0erestartTargets\x12=\n" +
+	"\x0erestart_events\x18\v \x03(\v2\x16.apiService.StageEventR\rrestartEvents\x121\n" +
+	"\x14recover_unresponsive\x18\f \x01(\bR\x13recoverUnresponsive\"\xed\x03\n" +
 	"\x12ServiceObservation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x14\n" +
@@ -915,41 +943,44 @@ func file_lifecycle_proto_rawDescGZIP() []byte {
 
 var file_lifecycle_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_lifecycle_proto_goTypes = []any{
-	(*StateQuery)(nil),         // 0: apiService.StateQuery
-	(*PrepareRequest)(nil),     // 1: apiService.PrepareRequest
-	(*TargetRequest)(nil),      // 2: apiService.TargetRequest
-	(*OperationQuery)(nil),     // 3: apiService.OperationQuery
-	(*InstanceQuery)(nil),      // 4: apiService.InstanceQuery
-	(*RunOperation)(nil),       // 5: apiService.RunOperation
-	(*ServiceObservation)(nil), // 6: apiService.ServiceObservation
-	(*StageEvent)(nil),         // 7: apiService.StageEvent
-	(*Acquisition)(nil),        // 8: apiService.Acquisition
-	(*ControlSnapshot)(nil),    // 9: apiService.ControlSnapshot
+	(*StateQuery)(nil),          // 0: apiService.StateQuery
+	(*PrepareRequest)(nil),      // 1: apiService.PrepareRequest
+	(*TargetRequest)(nil),       // 2: apiService.TargetRequest
+	(*OperationQuery)(nil),      // 3: apiService.OperationQuery
+	(*InstanceQuery)(nil),       // 4: apiService.InstanceQuery
+	(*RunOperation)(nil),        // 5: apiService.RunOperation
+	(*ServiceObservation)(nil),  // 6: apiService.ServiceObservation
+	(*StageEvent)(nil),          // 7: apiService.StageEvent
+	(*Acquisition)(nil),         // 8: apiService.Acquisition
+	(*ControlSnapshot)(nil),     // 9: apiService.ControlSnapshot
+	(*RestartTargetStatus)(nil), // 10: apiService.RestartTargetStatus
 }
 var file_lifecycle_proto_depIdxs = []int32{
-	6,  // 0: apiService.Acquisition.services:type_name -> apiService.ServiceObservation
-	7,  // 1: apiService.Acquisition.stages:type_name -> apiService.StageEvent
-	8,  // 2: apiService.ControlSnapshot.current:type_name -> apiService.Acquisition
-	5,  // 3: apiService.ControlSnapshot.latest_operation:type_name -> apiService.RunOperation
-	0,  // 4: apiService.RunLifecycleV2.GetRunControlState:input_type -> apiService.StateQuery
-	1,  // 5: apiService.RunLifecycleV2.PrepareRun:input_type -> apiService.PrepareRequest
-	2,  // 6: apiService.RunLifecycleV2.ClaimAcquisition:input_type -> apiService.TargetRequest
-	2,  // 7: apiService.RunLifecycleV2.StopRunInstance:input_type -> apiService.TargetRequest
-	2,  // 8: apiService.RunLifecycleV2.AbortPreparation:input_type -> apiService.TargetRequest
-	3,  // 9: apiService.RunLifecycleV2.GetOperation:input_type -> apiService.OperationQuery
-	4,  // 10: apiService.RunLifecycleV2.GetRunInstance:input_type -> apiService.InstanceQuery
-	9,  // 11: apiService.RunLifecycleV2.GetRunControlState:output_type -> apiService.ControlSnapshot
-	5,  // 12: apiService.RunLifecycleV2.PrepareRun:output_type -> apiService.RunOperation
-	5,  // 13: apiService.RunLifecycleV2.ClaimAcquisition:output_type -> apiService.RunOperation
-	5,  // 14: apiService.RunLifecycleV2.StopRunInstance:output_type -> apiService.RunOperation
-	5,  // 15: apiService.RunLifecycleV2.AbortPreparation:output_type -> apiService.RunOperation
-	5,  // 16: apiService.RunLifecycleV2.GetOperation:output_type -> apiService.RunOperation
-	8,  // 17: apiService.RunLifecycleV2.GetRunInstance:output_type -> apiService.Acquisition
-	11, // [11:18] is the sub-list for method output_type
-	4,  // [4:11] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	10, // 0: apiService.RunOperation.restart_targets:type_name -> apiService.RestartTargetStatus
+	7,  // 1: apiService.RunOperation.restart_events:type_name -> apiService.StageEvent
+	6,  // 2: apiService.Acquisition.services:type_name -> apiService.ServiceObservation
+	7,  // 3: apiService.Acquisition.stages:type_name -> apiService.StageEvent
+	8,  // 4: apiService.ControlSnapshot.current:type_name -> apiService.Acquisition
+	5,  // 5: apiService.ControlSnapshot.latest_operation:type_name -> apiService.RunOperation
+	0,  // 6: apiService.RunLifecycleV2.GetRunControlState:input_type -> apiService.StateQuery
+	1,  // 7: apiService.RunLifecycleV2.PrepareRun:input_type -> apiService.PrepareRequest
+	2,  // 8: apiService.RunLifecycleV2.ClaimAcquisition:input_type -> apiService.TargetRequest
+	2,  // 9: apiService.RunLifecycleV2.StopRunInstance:input_type -> apiService.TargetRequest
+	2,  // 10: apiService.RunLifecycleV2.AbortPreparation:input_type -> apiService.TargetRequest
+	3,  // 11: apiService.RunLifecycleV2.GetOperation:input_type -> apiService.OperationQuery
+	4,  // 12: apiService.RunLifecycleV2.GetRunInstance:input_type -> apiService.InstanceQuery
+	9,  // 13: apiService.RunLifecycleV2.GetRunControlState:output_type -> apiService.ControlSnapshot
+	5,  // 14: apiService.RunLifecycleV2.PrepareRun:output_type -> apiService.RunOperation
+	5,  // 15: apiService.RunLifecycleV2.ClaimAcquisition:output_type -> apiService.RunOperation
+	5,  // 16: apiService.RunLifecycleV2.StopRunInstance:output_type -> apiService.RunOperation
+	5,  // 17: apiService.RunLifecycleV2.AbortPreparation:output_type -> apiService.RunOperation
+	5,  // 18: apiService.RunLifecycleV2.GetOperation:output_type -> apiService.RunOperation
+	8,  // 19: apiService.RunLifecycleV2.GetRunInstance:output_type -> apiService.Acquisition
+	13, // [13:20] is the sub-list for method output_type
+	6,  // [6:13] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_lifecycle_proto_init() }
@@ -957,6 +988,7 @@ func file_lifecycle_proto_init() {
 	if File_lifecycle_proto != nil {
 		return
 	}
+	file_api_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

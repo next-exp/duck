@@ -16,6 +16,7 @@ type DuckAPIServer struct {
 	configFilename   string
 	centrifugalToken string
 	devVersion       bool
+	restartRemote    remoteCommand
 	topiHTTPClient   *http.Client
 	topiPublisher    topiPublisher
 }

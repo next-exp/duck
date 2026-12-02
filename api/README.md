@@ -70,7 +70,7 @@ directly; the `/daq/` frontend proxy path is not required. Metrics include:
 | `duck_api_run_active` | 1 when the latest database run has a start time and no stop time; otherwise 0 |
 | `duck_api_run_number` | Latest database run number |
 | `duck_api_run_state_read_success` | 1 when the database lookup succeeded; 0 when it failed |
-| `duck_api_run_transition_state{state="idle|starting|stopping|error"}` | One-hot state of the API's start/stop operation |
+| `duck_api_run_transition_state` | One-hot gauge with a `state` label of `idle`, `starting`, `stopping`, `restarting` or `error` |
 
 On a database lookup failure, `duck_api_run_active` and `duck_api_run_number`
 are omitted from that scrape. An active run means run control recorded it as
@@ -423,3 +423,47 @@ point limits and an indexed query plan.
 `go test ./api -run '^$' -bench '^BenchmarkRateHistoryRebin$' -benchtime=1x -benchmem`
 measures only the Go aggregation step for seven GDCs with 120000 intervals each;
 it is not a database or end-to-end latency measurement.
+
+### Restarting acquisition services
+
+On an existing database, apply `database/migrations/20261202_service_restarts.sql` after the run lifecycle migration, then apply `database/migrations/20261202_worker_restart_hosts.sql` before starting the updated services. Fresh schemas include both migrations.
+If you ran an earlier draft of this restart feature, stop the API controllers and reapply the service restarts migration before starting the updated controllers. It restores the reservation for a latest restart that timed out while waiting for a replacement.
+
+`RestartServices` reserves run control in MySQL and returns an operation ID. Clients can supply a UUID `request_id` for retries and the displayed `expected_idle_revision` to reject a stale click. A fresh client reads `GetRunControlState` to discover the current phase and per-target progress. `GetOperation` retrieves an earlier result by ID.
+
+The frontend enables **Restart services** when run control advertises the `restart` action. Operators confirm the selected revision and, during cleanup, the run instance in a modal. Preparing, ready and acquiring runs are protected. Recovery is available immediately for a failing run. Stopping or aborting runs also allow recovery when a worker reports an error, becomes unreachable, or cleanup lasts 30 seconds. Recovery that interrupts cleanup can leave final statistics incomplete. The run is then recorded as failed.
+
+While a restart is pending, new runs and duplicate restarts are blocked. Preflight checks each enabled target, or the original workers of the run being recovered. A reachable worker must be idle and unowned or belong to that specific run. For an unreachable Docker worker, the API can restart a single stopped container. With explicit recovery confirmation it can also restart a running container with an unresponsive RPC endpoint. In that case the API records Docker's container start time and verifies it changed before accepting the replacement.
+
+The Messages log includes timestamped entries for each worker transition and the overall result. Reloading the frontend restores the latest restart from its MySQL event journal.
+
+Set **Restart SSH host** in the GDC or LDC configuration when the worker hostname differs from the machine running Docker. This optional field is stored in `gdcs.restart_ssh_host` or `ldcs.restart_ssh_host`. An empty field uses the worker hostname. Worker registration still uses the configured worker identity, and readiness checks use the worker IP and gRPC port. The API records the SSH destination when it accepts a restart, so later configuration edits apply to the next restart.
+
+| Deployment | Worker hostnames | Restart SSH host |
+| --- | --- | --- |
+| DEMO | `gdc1demo`, `ldc1demo` | `ldc1petalo.ific.uv.es` |
+| HDDemo | `gdc1hddemo`, `ldc1hddemo` | `hddemodaq` |
+| HDDemo | `gdc2hddemo`, `ldc2hddemo` | `hddemodaq2` |
+| NEXT100 | Workers already reachable by hostname | Leave empty |
+
+Use the same SSH destination for workers on the same machine and pin that host's key in the API controller's `known_hosts`.
+
+Up to three SSH hosts restart concurrently. Workers with the same configured SSH hostname restart sequentially, even when their RPC addresses differ. Each replacement must report the expected name and role, an initialized state, no run owner and a new idle slot.
+
+If verification times out after dispatch, the target becomes `unconfirmed`. DUCK skips the remaining targets on that SSH host and keeps run control reserved. Any controller can continue checking the worker without repeating the SSH command. If the worker stays unavailable, check the remote command and restore the worker on that host. Once every dispatched restart is accounted for, DUCK releases run control and reports any skipped targets in the result.
+
+| `DUCK_RESTART_PROFILE` | Default SSH user | Target |
+| --- | --- | --- |
+| `next100` (default) | `duck` | Compose project `duck-daq` in `/home/duck/duck-daq`, service `gdc` or `ldc` |
+| `duck-prod` | `dateuser` | Container `duck-prod-gdc-1` or `duck-prod-ldc-1` |
+| `legacy` | `dateuser` | Script `/home/dateuser/duck/restart_gdc.sh` or `restart_ldc.sh`. Requires a reachable worker that passes the ownership check. |
+
+`DUCK_RESTART_USER` overrides the SSH account. `DUCK_RESTART_SSH_DIR` holds `id_rsa` and the pinned `known_hosts` file and defaults to the API user's `.ssh` directory. `DUCK_RESTART_SSH_PORT` defaults to 22. For restricted SSH keys, allow the selected restart command and its read-only state and start-time queries for each role. The NEXT100 commands for a GDC appear below.
+
+```sh
+docker compose --project-directory /home/duck/duck-daq -p duck-daq restart gdc
+docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --format '{{.State}}' gdc
+docker container inspect --format '{{.State.StartedAt}}' "$(docker compose --project-directory /home/duck/duck-daq -p duck-daq ps --all --quiet gdc)"
+```
+
+For `duck-prod`, the equivalents are `docker container restart duck-prod-gdc-1`, `docker container inspect --format '{{.State.Status}}' duck-prod-gdc-1` and `docker container inspect --format '{{.State.StartedAt}}' duck-prod-gdc-1`. Substitute `ldc` for the LDC.

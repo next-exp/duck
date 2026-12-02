@@ -1,10 +1,7 @@
-import { ref, shallowRef, computed, watch, getCurrentInstance } from "vue";
+import { ref, shallowRef, watch } from "vue";
 import type { Ref } from "vue";
 import { defineStore } from "pinia";
-import dayjs from "dayjs";
 import { Centrifuge } from "centrifuge";
-import utc from "dayjs/plugin/utc";
-import timezone from "dayjs/plugin/timezone";
 import { useGDCStore } from "../stores/gdc";
 import { useLDCStore } from "../stores/ldc";
 import type { ControlSnapshot, RunOperation } from '@/gen/lifecycle_pb';
@@ -12,8 +9,6 @@ import type { GDC, LDC } from '@/gen/api_pb';
 import { storeToRefs } from "pinia";
 import duckApiClient from "@/api/client";
 
-dayjs.extend(utc);
-dayjs.extend(timezone);
 
 export type RateMeasurementType = {
   Timestamp: number;
@@ -99,8 +94,44 @@ export const useMessagesStore = defineStore("messages", () => {
     if (revision && !runControlState.value?.current) void getRunNumber();
   });
 
+  let restartId = "";
+  const loggedRestartEvents = new Set<string>();
+
+  function logRestart(operation: RunOperation) {
+    const id = operation.operationId || operation.requestId;
+    if (id !== restartId) {
+      restartId = id;
+      loggedRestartEvents.clear();
+    }
+    function entry(host: string, state: string, timestamp: string, detail = "") {
+      const key = JSON.stringify([host, state]);
+      if (loggedRestartEvents.has(key)) return;
+      loggedRestartEvents.add(key);
+      appendMessage({
+        host, timestamp, run: operation.runNumber,
+        type: ["failed", "unconfirmed", "skipped"].includes(state) ? "error" : "info",
+        value: `Service restart · ${state}${detail ? " — " + detail : ""}`,
+      });
+    }
+    entry("api", "accepted", operation.acceptedAt);
+    for (const event of operation.restartEvents ?? []) {
+      entry(event.service, event.state, event.at, event.detail);
+    }
+    // Older operations predate the event journal. Preserve their last reported state.
+    for (const target of operation.restartTargets ?? []) {
+      entry(`${target.name} on ${target.host}`, target.state, operation.updatedAt, target.detail);
+    }
+    if (operation.outcome && operation.outcome !== "accepted") {
+      entry("api", operation.outcome, operation.updatedAt, operation.detail);
+    }
+  }
+
   let lastLoggedOperation: RunOperation | undefined;
   watch(() => runControlState.value?.latestOperation, (operation) => {
+    if (operation?.action === "restart") {
+      logRestart(operation);
+      return;
+    }
     if (!operation?.detail) return;
     if (operation.operationId === lastLoggedOperation?.operationId && operation.detail === lastLoggedOperation?.detail) return;
     lastLoggedOperation = operation;
@@ -115,7 +146,11 @@ export const useMessagesStore = defineStore("messages", () => {
 
   const numberOfMessages = 200;
   function appendMessage(message: MessageType) {
-    messages.value.push(message);
+    // A snapshot can replay events that happened before the latest WebSocket message.
+    const at = Date.parse(message.timestamp);
+    let i = messages.value.length;
+    while (i > 0 && Date.parse(messages.value[i - 1].timestamp) > at) i--;
+    messages.value.splice(i, 0, message);
     if (messages.value.length > numberOfMessages) {
       messages.value.splice(0, messages.value.length - numberOfMessages);
     }
@@ -309,7 +344,7 @@ export const useMessagesStore = defineStore("messages", () => {
           const summaryStr = `received ${summaryData.events} and ${summaryData.bytes} bytes`;
           const evtToPrint: MessageType = {
             host: evtParsed.host,
-            timestamp: dayjs().tz("Europe/Madrid").format("YYYY-MM-DD HH:mm:ss"),
+            timestamp: evtParsed.timestamp || new Date().toISOString(),
             type: "summary",
             value: summaryStr,
             run: 0,

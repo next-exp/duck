@@ -48,6 +48,7 @@ const {
 
 const { value: name } = useField("name");
 const { value: hostname } = useField("hostname");
+const { value: restartSshHost } = useField("restartSshHost");
 const { value: ip } = useField("ip");
 const { value: port } = useField("port");
 const { value: grpcPort } = useField("grpcPort");
@@ -64,6 +65,7 @@ const showErrors = computed(() => {
 export type GDCForm = {
   name: string;
   hostname: string;
+  restartSshHost?: string;
   ip: string;
   port: number;
   grpcPort: number;
@@ -80,6 +82,7 @@ async function createNewGDC(values: GDCForm) {
     const response = await duckApiClient.createGDC({
       name: values.name,
       hostname: values.hostname,
+      restartSshHost: values.restartSshHost,
       ip: values.ip,
       port: values.port,
       grpcPort: values.grpcPort,
@@ -108,6 +111,7 @@ async function updateGDC(values: GDCForm) {
       id: props.gdc.id,
       name: values.name,
       hostname: values.hostname,
+      restartSshHost: values.restartSshHost,
       ip: values.ip,
       port: values.port,
       grpcPort: values.grpcPort,
@@ -148,6 +152,7 @@ const onSubmit = handleSubmit((values) => {
   let valuesCasted: GDCForm = {
     name: values.name,
     hostname: values.hostname,
+    restartSshHost: values.restartSshHost?.trim() ?? "",
     ip: values.ip,
     datapath: values.datapath,
     port: Number(values.port),
@@ -168,6 +173,7 @@ onMounted(() => {
   if (props.gdc != null) {
     name.value = props.gdc.name;
     hostname.value = props.gdc.hostname;
+    restartSshHost.value = props.gdc.restartSshHost ?? "";
     ip.value = props.gdc.ip;
     port.value = props.gdc.port;
     grpcPort.value = props.gdc.grpcPort;
@@ -206,6 +212,14 @@ const modal: Ref<{ showModal: () => null } | null> = ref(null);
           <input type="text" v-model="hostname" :id="`gdc-hostname-${id}`" :data-testid="`gdc-hostname-input-${id}`" placeholder="Hostname"
             class="input input-bordered" />
           <div v-if="showErrors" class="text-red-600">{{ errors["hostname"] }}</div>
+        </div>
+
+        <div class="form-control mx-2 w-48">
+          <label class="label" :for="`gdc-restart-ssh-host-${id}`">
+            <span class="label-text">Restart SSH host</span>
+          </label>
+          <input type="text" v-model="restartSshHost" :id="`gdc-restart-ssh-host-${id}`"
+            :data-testid="`gdc-restart-ssh-host-input-${id}`" placeholder="Uses hostname if empty" class="input input-bordered" />
         </div>
 
         <div class="form-control mx-2 w-40">

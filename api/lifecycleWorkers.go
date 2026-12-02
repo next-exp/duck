@@ -238,6 +238,17 @@ func (s *DuckAPIServer) advance(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	id, pending, err := pendingRestart(ctx, tx, h)
+	if err != nil {
+		return err
+	}
+	if pending {
+		// Release the lifecycle head so other clients can see and reject conflicts immediately.
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		return s.executeRestart(ctx, id)
+	}
 	if h.active == "" {
 		return nil
 	}

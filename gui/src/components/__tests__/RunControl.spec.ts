@@ -7,7 +7,7 @@ import { mockDuckApiClient, mockLifecycle } from '@/test/setup'
 
 describe('RunControl Component', () => {
   let wrapper: VueWrapper<any>
-  const idle = { revision: 'idle-revision', phase: 'idle', actions: ['start'] }
+  const idle = { revision: 'idle-revision', phase: 'idle', actions: ['start','restart'] }
   const active = { revision: 'active-revision', phase: 'ready', actions: ['stop'], current: {runNumber: 52, runInstanceId: 'original-instance', services: []} }
   async function show(state: object) {
     mockLifecycle.getRunControlState.mockResolvedValue(state)
@@ -75,15 +75,42 @@ describe('RunControl Component', () => {
       expect(mockLifecycle.stopRunInstance).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:"original-instance"})
     })
 
-    it('should call restart services API when restart button clicked', async () => {
+    it('sends a restart only after confirmation', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.restartServices.mockResolvedValue(createMockConnectRPCResponse({}))
+      mockDuckApiClient.restartServices.mockResolvedValue({success:true})
 
       const restartButton = wrapper.find('button[data-testid="restart-services-button"]')
       await restartButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.restartServices).toHaveBeenCalledWith({})
+      expect(wrapper.get('dialog').element.open).toBe(true)
+      expect(mockDuckApiClient.restartServices).not.toHaveBeenCalled()
+      await wrapper.get('dialog button').trigger('click')
+      expect(wrapper.get('dialog').element.open).toBe(false)
+      expect(mockDuckApiClient.restartServices).not.toHaveBeenCalled()
+      await restartButton.trigger('click')
+      await wrapper.get('dialog button:last-child').trigger('click')
+      expect(mockDuckApiClient.restartServices).toHaveBeenCalledOnce()
+      expect(mockDuckApiClient.restartServices).toHaveBeenCalledWith({requestId: expect.any(String), expectedIdleRevision: idle.revision, recoverUnresponsive:true})
+    })
+
+    it('binds recovery confirmation to the failed run and invalidates a stale dialog', async () => {
+      await show(active)
+      const restart = wrapper.get('[data-testid="restart-services-button"]')
+      expect(restart.element.disabled).toBe(true)
+      const failed = {...active, phase:'failing', actions:['restart']}
+      await show(failed)
+      await restart.trigger('click')
+      expect(wrapper.get('dialog').text()).toContain('run 52')
+      await show({...active, revision:'different'})
+      expect(wrapper.get('dialog button:last-child').element.disabled).toBe(true)
+      await wrapper.get('dialog button:last-child').trigger('click')
+      expect(mockDuckApiClient.restartServices).not.toHaveBeenCalled()
+      await wrapper.get('dialog button').trigger('click')
+      await show(failed)
+      await restart.trigger('click')
+      await wrapper.get('dialog button:last-child').trigger('click')
+      expect(mockDuckApiClient.restartServices).toHaveBeenCalledWith({requestId:expect.any(String),expectedIdleRevision:active.revision,expectedRunInstanceId:'original-instance',recoverUnresponsive:true})
     })
   })
 
@@ -159,9 +186,24 @@ describe('RunControl Component', () => {
     })
   })
 
+  it('blocks all controls on a fresh page until the restart completes', async () => {
+    wrapper.unmount()
+    mockLifecycle.getRunControlState.mockResolvedValue({
+      phase: 'restarting', actions: [], latestOperation: { restartTargets: [
+        { name: 'gdc-1', role: 'gdc', host: 'worker-1', state: 'restarting' }
+      ] }
+    })
+    wrapper = mount(RunControl)
+    await flushPromises()
+    await wrapper.get('input').setValue(true)
+    for (const button of wrapper.findAll('button[data-testid]')) expect(button.element.disabled).toBe(true)
+    await show(idle)
+    expect(wrapper.get('[data-testid="start-run-button"]').attributes('disabled')).toBeUndefined()
+  })
+
   describe('button states', () => {
     it('should have data-test-id attributes on all buttons', () => {
-      const buttons = wrapper.findAll('button')
+      const buttons = wrapper.findAll('button[data-testid]')
       expect(buttons).toHaveLength(3)
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')

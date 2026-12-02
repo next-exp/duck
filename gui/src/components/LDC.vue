@@ -34,6 +34,7 @@ const { values, errors, meta, handleSubmit, setValues, setFieldValue, defineInpu
 
 const { value: name } = useField('name')
 const { value: hostname } = useField('hostname')
+const { value: restartSshHost } = useField('restartSshHost')
 const { value: ip } = useField('ip')
 const { value: enabled } = useField('enabled')
 const { value: grpcPort } = useField("grpcPort");
@@ -46,6 +47,7 @@ const showErrors = computed(() => {
 export type LDCForm = {
   name: string,
   hostname: string,
+  restartSshHost?: string,
   ip: string,
   enabled: boolean,
   grpcPort: number;
@@ -58,6 +60,7 @@ async function createNewLDC(values: LDCForm) {
     const response = await duckApiClient.createLDC({
       name: values.name,
       hostname: values.hostname,
+      restartSshHost: values.restartSshHost,
       ip: values.ip,
       enabled: values.enabled,
       grpcPort: values.grpcPort,
@@ -82,6 +85,7 @@ async function updateLDC(values: LDCForm) {
       id: props.ldc.id,
       name: values.name,
       hostname: values.hostname,
+      restartSshHost: values.restartSshHost,
       ip: values.ip,
       enabled: values.enabled,
       grpcPort: values.grpcPort,
@@ -118,6 +122,7 @@ const onSubmit = handleSubmit(values => {
   let valuesForm = {
     name: values.name,
     hostname: values.hostname,
+    restartSshHost: values.restartSshHost?.trim() ?? "",
     ip: values.ip,
     enabled: values.enabled,
     grpcPort: Number(values.grpcPort),
@@ -134,6 +139,7 @@ onMounted(() => {
   if (props.ldc != null) {
     name.value = props.ldc.name
     hostname.value = props.ldc.hostname
+    restartSshHost.value = props.ldc.restartSshHost ?? "";
     ip.value = props.ldc.ip
     id.value = props.ldc.id ?? 0
     enabled.value = props.ldc.enabled
@@ -167,6 +173,14 @@ const modal: Ref<{ showModal: () => null } | null> = ref(null)
           <input type="text" v-model="hostname" :id="`ldc-hostname-${id}`" :data-testid="`ldc-hostname-input-${id}`" placeholder="Hostname"
             class="input input-bordered" />
           <div v-if="showErrors" class="text-red-600">{{ errors['hostname'] }}</div>
+        </div>
+
+        <div class="form-control mx-2 w-48">
+          <label class="label" :for="`ldc-restart-ssh-host-${id}`">
+            <span class="label-text">Restart SSH host</span>
+          </label>
+          <input type="text" v-model="restartSshHost" :id="`ldc-restart-ssh-host-${id}`"
+            :data-testid="`ldc-restart-ssh-host-input-${id}`" placeholder="Uses hostname if empty" class="input input-bordered" />
         </div>
 
         <div class="form-control mx-2 w-40">

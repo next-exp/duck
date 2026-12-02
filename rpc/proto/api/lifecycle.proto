@@ -1,6 +1,8 @@
 syntax = "proto3";
 package apiService;
 
+import "api.proto";
+
 option go_package = "github.com/jmbenlloch/next_duck/rpc/api";
 
 // All commands are scoped to the caller's displayed state. All IDs are opaque.
@@ -39,6 +41,9 @@ message RunOperation {
   string accepted_at = 7;
   string updated_at = 8;
   string operation_id = 9;
+  repeated RestartTargetStatus restart_targets = 10;
+  repeated StageEvent restart_events = 11;
+  bool recover_unresponsive = 12;
 }
 message ServiceObservation {
   string name = 1;
