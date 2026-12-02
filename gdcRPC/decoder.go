@@ -57,17 +57,30 @@ func parseDecoderConfiguration(s *server) (decoder.Configuration, error) {
 
 	// Parse blosc algorithm
 	var compressionAlgorithm decoder.BloscAlgorithm
-	compressionAlgorithm.UnmarshalJSON([]byte(`"` + decoderConfigDB.BloscAlgorithm + `"`))
+	if err := compressionAlgorithm.UnmarshalJSON([]byte(`"` + decoderConfigDB.BloscAlgorithm + `"`)); err != nil && configuration.UseBlosc {
+		return configuration, err
+	}
 	configuration.BloscAlgorithm = compressionAlgorithm
 
-	// Parse blosc algorithm
+	// Normalize the shuffle spellings present in older database configurations.
+	shuffle := decoderConfigDB.BitShuffle
+	switch shuffle {
+	case "bitshuffle", "true":
+		shuffle = "bit-shuffle"
+	case "shuffle":
+		shuffle = "byte-shuffle"
+	case "none", "false":
+		shuffle = "no-shuffle"
+	}
 	var bitShuffle decoder.BloscShuffle
-	bitShuffle.UnmarshalJSON([]byte(`"` + decoderConfigDB.BitShuffle + `"`))
+	if err := bitShuffle.UnmarshalJSON([]byte(`"` + shuffle + `"`)); err != nil && configuration.UseBlosc {
+		return configuration, err
+	}
 	configuration.BloscShuffle = bitShuffle
 	return configuration, nil
 }
 
-func setupDecoder(s *server, runNumber int) {
+func setupDecoder(s *server, runNumber int) error {
 	decoderLogger := DecoderLogger{
 		logger: s.logger,
 	}
@@ -77,18 +90,21 @@ func setupDecoder(s *server, runNumber int) {
 	if err != nil {
 		message := fmt.Errorf("error parsing decoder configuration: %w", err)
 		s.logger.Slog.Error(message.Error())
-		return
+		return message
 	}
 	decoder.SetConfiguration(configuration)
 
+	if configuration.NoDB {
+		return nil
+	}
 	dbConn, err := decoder.ConnectToDatabase(configuration.User, configuration.Passwd, configuration.Host, configuration.DBName)
 	if err != nil {
 		message := fmt.Errorf("error connection to database: %w", err)
 		s.logger.Slog.Error(message.Error())
-		return
+		return message
 	}
-	decoder.LoadDatabase(dbConn, runNumber)
 	defer dbConn.Close()
+	return decoder.LoadDatabase(dbConn, runNumber)
 }
 
 func decodeEvent(s *server, eventID int, eventData []byte, writerChs WriterChannels, decoderConfig duck.DecoderConfiguration) {
@@ -197,12 +213,13 @@ func decodeEvent(s *server, eventID int, eventData []byte, writerChs WriterChann
 
 func decodedWriter(s *server, writerCh chan DecodedWriterEvent,
 	writtenEventCh chan int, closeFileCh chan bool,
-	filenumber int, trigger TriggerType, path string) {
+	filenumber int, trigger TriggerType, path string, ready ...chan<- error) {
 	fname, _ := getDecodedOutputFilename(s, filenumber, int(trigger), path)
 
 	// Create directory if it doesn't exist
 	if err := os.MkdirAll(path, 0755); err != nil {
 		message := fmt.Errorf("failed to create output directory %s: %w", path, err)
+		signalWriter(ready, message)
 		s.logger.Slog.Error(message.Error())
 		return
 	}
@@ -221,10 +238,12 @@ func decodedWriter(s *server, writerCh chan DecodedWriterEvent,
 	}
 	if err != nil {
 		message := fmt.Errorf("error creating writer for file %s after 10 retries: %w", fname, err)
+		signalWriter(ready, message)
 		s.logger.Slog.Error(message.Error())
 		return
 	}
 
+	signalWriter(ready, nil)
 	loop := true
 	for loop {
 		select {
@@ -252,9 +271,9 @@ func decodedWriter(s *server, writerCh chan DecodedWriterEvent,
 	s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": trigger.String()}).Dec()
 }
 
-func launchDecoderWorkers(s *server, workers int, jobsCh chan DecoderJob) {
+func launchDecoderWorkers(s *server, workers int, jobsCh chan DecoderJob, launch func(func())) {
 	for i := 0; i < workers; i++ {
-		go func() {
+		launch(func() {
 			message := fmt.Sprintf("Starting decoder worker %d", i)
 			s.logger.Slog.Debug(message)
 			for {
@@ -268,6 +287,6 @@ func launchDecoderWorkers(s *server, workers int, jobsCh chan DecoderJob) {
 					decodeEvent(s, job.DuckEventID, job.Data, job.WritersCh, job.DecoderConfig)
 				}
 			}
-		}()
+		})
 	}
 }

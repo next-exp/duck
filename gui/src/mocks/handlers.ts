@@ -239,33 +239,6 @@ export const handlers = [
     return HttpResponse.json({ configuration: updateData.configuration })
   }),
 
-  // Run control endpoints
-  http.post('http://localhost:1323/start', async ({ request }) => {
-    const runData = await request.json() as any
-    // Simulate starting a run
-    return HttpResponse.json({
-      success: true,
-      runNumber: runData.runNumber || Math.floor(Math.random() * 10000),
-      message: 'Run started successfully'
-    })
-  }),
-
-  http.post('http://localhost:1323/stop', async () => {
-    // Simulate stopping a run
-    return HttpResponse.json({
-      success: true,
-      message: 'Run stopped successfully'
-    })
-  }),
-
-  http.post('http://localhost:1323/force-stop', async () => {
-    // Simulate force stopping a run
-    return HttpResponse.json({
-      success: true,
-      message: 'Run force stopped successfully'
-    })
-  }),
-
   http.post('http://localhost:1323/restart-services', async () => {
     // Simulate restarting services
     return HttpResponse.json({

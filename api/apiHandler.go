@@ -16,7 +16,6 @@ type DuckAPIServer struct {
 	configFilename   string
 	centrifugalToken string
 	devVersion       bool
-	runTransition    RunTransition
 	topiHTTPClient   *http.Client
 	topiPublisher    topiPublisher
 }

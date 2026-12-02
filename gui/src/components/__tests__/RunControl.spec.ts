@@ -1,28 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, VueWrapper } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia } from 'pinia'
 import RunControl from '../RunControl.vue'
 import { flushPromises, createMockConnectRPCResponse, createMockConnectRPCError } from '@/test/utils'
-import { mockDuckApiClient } from '@/test/setup'
-import { useMessagesStore } from '@/stores/messages'
+import { mockDuckApiClient, mockLifecycle } from '@/test/setup'
 
 describe('RunControl Component', () => {
   let wrapper: VueWrapper<any>
-  let messagesStore: any
-
+  const idle = { revision: 'idle-revision', phase: 'idle', actions: ['start'] }
+  const active = { revision: 'active-revision', phase: 'ready', actions: ['stop'], current: {runNumber: 52, runInstanceId: 'original-instance', services: []} }
+  async function show(state: object) {
+    mockLifecycle.getRunControlState.mockResolvedValue(state)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+  }
+  afterEach(() => wrapper.unmount())
   beforeEach(async () => {
     const pinia = createPinia()
-    setActivePinia(pinia)
-    
-    messagesStore = useMessagesStore()
-    // Set store state to enable buttons
-    messagesStore.controlEnabled = true
-    messagesStore.startRunEnabled = true
-    messagesStore.stopRunEnabled = true
-    messagesStore.waitForSummaries = false
-    
     vi.clearAllMocks()
-
+    mockLifecycle.getRunControlState.mockResolvedValue(idle)
     // Create the component
     wrapper = mount(RunControl, {
       global: {
@@ -45,14 +41,12 @@ describe('RunControl Component', () => {
       expect(wrapper.find('h2').text()).toBe('Run control')
       expect(wrapper.find('button[data-testid="start-run-button"]').exists()).toBe(true)
       expect(wrapper.find('button[data-testid="stop-run-button"]').exists()).toBe(true)
-      expect(wrapper.find('button[data-testid="force-stop-button"]').exists()).toBe(true)
       expect(wrapper.find('button[data-testid="restart-services-button"]').exists()).toBe(true)
     })
 
     it('should have proper button labels', () => {
       expect(wrapper.find('button[data-testid="start-run-button"]').text()).toBe('Start run')
       expect(wrapper.find('button[data-testid="stop-run-button"]').text()).toBe('Stop run')
-      expect(wrapper.find('button[data-testid="force-stop-button"]').text()).toBe('Force stop')
       expect(wrapper.find('button[data-testid="restart-services-button"]').text()).toBe('Restart services')
     })
   })
@@ -60,35 +54,25 @@ describe('RunControl Component', () => {
   describe('button interactions', () => {
     it('should call start API when start button clicked', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.startRun.mockResolvedValue(createMockConnectRPCResponse({}))
+      mockLifecycle.prepareRun.mockResolvedValue(createMockConnectRPCResponse({}))
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       await startButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.startRun).toHaveBeenCalledWith({})
+      expect(mockLifecycle.prepareRun).toHaveBeenCalledWith({requestId:expect.any(String),expectedIdleRevision:idle.revision})
     })
 
     it('should call stop API when stop button clicked', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.stopRun.mockResolvedValue(createMockConnectRPCResponse({}))
+      mockLifecycle.stopRunInstance.mockResolvedValue(createMockConnectRPCResponse({}))
 
+      await show(active)
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
       await stopButton.trigger('click')
       await flushPromises()
 
-      expect(mockDuckApiClient.stopRun).toHaveBeenCalledWith({})
-    })
-
-    it('should call force stop API when force stop button clicked', async () => {
-      vi.clearAllMocks() // Clear mocks from initialization
-      mockDuckApiClient.forceStopRun.mockResolvedValue(createMockConnectRPCResponse({}))
-
-      const forceStopButton = wrapper.find('button[data-testid="force-stop-button"]')
-      await forceStopButton.trigger('click')
-      await flushPromises()
-
-      expect(mockDuckApiClient.forceStopRun).toHaveBeenCalledWith({})
+      expect(mockLifecycle.stopRunInstance).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:"original-instance"})
     })
 
     it('should call restart services API when restart button clicked', async () => {
@@ -107,7 +91,7 @@ describe('RunControl Component', () => {
     it('should handle start run error correctly', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
       const errorMessage = 'Start failed'
-      mockDuckApiClient.startRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
+      mockLifecycle.prepareRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       await startButton.trigger('click')
@@ -115,22 +99,42 @@ describe('RunControl Component', () => {
       await wrapper.vm.$nextTick()
 
       // Error should be stored in the component's errorMsg ref
-      expect(wrapper.vm.errorMsg).toBe(errorMessage)
+      expect(wrapper.vm.errorMsg).toContain(errorMessage)
     })
 
     it('should handle stop run error correctly', async () => {
       vi.clearAllMocks() // Clear mocks from initialization
       const errorMessage = 'Stop failed'
-      mockDuckApiClient.stopRun.mockRejectedValue(createMockConnectRPCError(errorMessage))
+      mockLifecycle.stopRunInstance.mockRejectedValue(createMockConnectRPCError(errorMessage))
 
+      await show(active)
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
       await stopButton.trigger('click')
       await flushPromises()
       await wrapper.vm.$nextTick()
 
       // Error should be stored in the component's errorMsg ref
-      expect(wrapper.vm.errorMsg).toBe(errorMessage)
+      expect(wrapper.vm.errorMsg).toContain(errorMessage)
     })
+  })
+
+  it('recovers preparation after reload and targets abort without a Start request ID', async () => {
+    wrapper.unmount()
+    mockLifecycle.getRunControlState.mockResolvedValue({...active,phase:'preparing',actions:['abort']})
+    wrapper = mount(RunControl)
+    await flushPromises()
+    await wrapper.get('input').setValue(true)
+    await wrapper.get('[data-testid="abort-run-button"]').trigger('click')
+    expect(mockLifecycle.abortPreparation).toHaveBeenCalledWith({requestId:expect.any(String),expectedRunInstanceId:'original-instance'})
+  })
+
+  it('refreshes after a mismatch and leaves the newer run for a separate click', async () => {
+    await show(active)
+    mockLifecycle.stopRunInstance.mockRejectedValueOnce(new Error('instance changed'))
+    mockLifecycle.getRunControlState.mockResolvedValue({...active,current:{...active.current,runInstanceId:'new-instance'}})
+    await wrapper.get('[data-testid="stop-run-button"]').trigger('click')
+    await flushPromises()
+    expect(mockLifecycle.stopRunInstance).toHaveBeenCalledTimes(1)
   })
 
   describe('control toggle', () => {
@@ -158,16 +162,14 @@ describe('RunControl Component', () => {
   describe('button states', () => {
     it('should have data-test-id attributes on all buttons', () => {
       const buttons = wrapper.findAll('button')
-      expect(buttons).toHaveLength(4)
+      expect(buttons).toHaveLength(3)
 
       const startButton = wrapper.find('button[data-testid="start-run-button"]')
       const stopButton = wrapper.find('button[data-testid="stop-run-button"]')
-      const forceStopButton = wrapper.find('button[data-testid="force-stop-button"]')
       const restartButton = wrapper.find('button[data-testid="restart-services-button"]')
 
       expect(startButton.exists()).toBe(true)
       expect(stopButton.exists()).toBe(true)
-      expect(forceStopButton.exists()).toBe(true)
       expect(restartButton.exists()).toBe(true)
     })
   })
@@ -187,7 +189,7 @@ describe('RunControl Component', () => {
 
       expect(buttonLabels).toContain('Start run')
       expect(buttonLabels).toContain('Stop run')
-      expect(buttonLabels).toContain('Force stop')
+      expect(buttonLabels).not.toContain('Force stop')
       expect(buttonLabels).toContain('Restart services')
     })
   })

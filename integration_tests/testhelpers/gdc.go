@@ -24,6 +24,7 @@ import (
 
 // TestGDC wraps a GDC process for testing
 type TestGDC struct {
+	lifecycle      testWorkerLifecycle
 	cmd            *exec.Cmd
 	config         *duck.GDCConfiguration
 	configFilename string
@@ -315,6 +316,7 @@ func (g *TestGDC) ConnectRPC() {
 		target,
 	)
 
+	g.lifecycle.client = pbconnect.NewLifecycleWorkerV2Client(http.DefaultClient, target)
 	g.rpcClient = &client
 	g.t.Logf("Connected to GDC ConnectRPC server at %s", target)
 }
@@ -334,38 +336,12 @@ func (g *TestGDC) WaitForState(expectedState string, timeout time.Duration) erro
 
 // StartRun starts a data acquisition run via ConnectRPC
 func (g *TestGDC) StartRun() error {
-	if g.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	resp, err := (*g.rpcClient).StartRun(ctx, connect.NewRequest(&pb.DuckRequest{}))
-	if err != nil {
-		return fmt.Errorf("StartRun failed: %w", err)
-	}
-
-	g.t.Logf("StartRun response: %s", resp.Msg.Message)
-	return nil
+	return g.lifecycle.prepare(g.configFilename)
 }
 
 // StopRun stops a data acquisition run via ConnectRPC
 func (g *TestGDC) StopRun() error {
-	if g.rpcClient == nil {
-		return fmt.Errorf("ConnectRPC client not connected")
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	resp, err := (*g.rpcClient).StopRun(ctx, connect.NewRequest(&pb.DuckRequest{}))
-	if err != nil {
-		return fmt.Errorf("StopRun failed: %w", err)
-	}
-
-	g.t.Logf("StopRun response: %s", resp.Msg.Message)
-	return nil
+	return g.lifecycle.release()
 }
 
 // GetState retrieves the current state via ConnectRPC

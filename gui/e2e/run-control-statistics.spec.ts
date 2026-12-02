@@ -48,104 +48,23 @@ test.describe('Run Control Operations', () => {
     }
   })
 
-  test('should call start API when start button clicked', async ({ page }) => {
-    // Mock the start API
-    let startCalled = false
-    await page.route('**/start', async route => {
-      startCalled = true
-      await route.fulfill({
-        status: 200,
-        body: JSON.stringify({ status: 'started' })
-      })
+  for (const command of [
+    { method: 'PrepareRun', button: 'start-run-button', message: 'idle revision changed',
+      snapshot: { phase: 'idle', revision: 'idle-revision', actions: ['start'] } },
+    { method: 'StopRunInstance', button: 'stop-run-button', message: 'active instance changed',
+      snapshot: { phase: 'ready', actions: ['stop'], current: { runNumber: 52, runInstanceId: 'original-instance' } } },
+  ]) {
+    test(`shows ${command.method} precondition errors`, async ({ page }) => {
+      await page.route('**/apiService.RunLifecycleV2/GetRunControlState', route =>
+        route.fulfill({ json: command.snapshot }))
+      await page.route(`**/apiService.RunLifecycleV2/${command.method}`, route =>
+        route.fulfill({ status: 400, json: { code: 'failed_precondition', message: command.message } }))
+      await page.reload()
+      await page.locator('#lock-controls').check()
+      await page.getByTestId(command.button).click()
+      await expect(page.getByText(command.message, { exact: false })).toBeVisible()
     })
-    
-    // Enable controls
-    const enableCheckbox = page.locator('input[type="checkbox"]').first()
-    if (await enableCheckbox.count() > 0) {
-      await enableCheckbox.check()
-    }
-    
-    // Click start button
-    const startButton = page.locator('button').filter({ hasText: /start run/i }).first()
-    if (await startButton.count() > 0 && await startButton.isEnabled()) {
-      await startButton.click()
-      await page.waitForTimeout(1000)
-      expect(startCalled).toBe(true)
-    }
-  })
-
-  test('should call stop API when stop button clicked', async ({ page }) => {
-    let stopCalled = false
-    await page.route('**/stop', async route => {
-      stopCalled = true
-      await route.fulfill({
-        status: 200,
-        body: JSON.stringify({ status: 'stopped' })
-      })
-    })
-    
-    const enableCheckbox = page.locator('input[type="checkbox"]').first()
-    if (await enableCheckbox.count() > 0) {
-      await enableCheckbox.check()
-    }
-    
-    const stopButton = page.locator('button').filter({ hasText: /stop run/i }).first()
-    if (await stopButton.count() > 0 && await stopButton.isEnabled()) {
-      await stopButton.click()
-      await page.waitForTimeout(1000)
-      expect(stopCalled).toBe(true)
-    }
-  })
-
-  test('should display error message on start failure', async ({ page }) => {
-    await page.route('**/start', async route => {
-      await route.fulfill({
-        status: 500,
-        body: JSON.stringify({ error: 'Start failed' })
-      })
-    })
-    
-    const enableCheckbox = page.locator('input[type="checkbox"]').first()
-    if (await enableCheckbox.count() > 0) {
-      await enableCheckbox.check()
-    }
-    
-    const startButton = page.locator('button').filter({ hasText: /start run/i }).first()
-    if (await startButton.count() > 0 && await startButton.isEnabled()) {
-      await startButton.click()
-      
-      // Check for error message
-      await expect(page.locator('text=/error|failed/i')).toBeVisible({ timeout: 5000 })
-    }
-  })
-
-  test('should display error message on stop failure', async ({ page }) => {
-    await page.route('**/stop', async route => {
-      await route.fulfill({
-        status: 500,
-        body: JSON.stringify({ error: 'Stop failed' })
-      })
-    })
-    
-    const enableCheckbox = page.locator('input[type="checkbox"]').first()
-    if (await enableCheckbox.count() > 0) {
-      await enableCheckbox.check()
-    }
-    
-    const stopButton = page.locator('button').filter({ hasText: /stop run/i }).first()
-    if (await stopButton.count() > 0 && await stopButton.isEnabled()) {
-      await stopButton.click()
-      
-      await expect(page.locator('text=/error|failed/i')).toBeVisible({ timeout: 5000 })
-    }
-  })
-
-  test('should have force stop button', async ({ page }) => {
-    const forceStopButton = page.locator('button[data-testid="force-stop-button"], button').filter({ hasText: /force stop/i })
-    if (await forceStopButton.count() > 0) {
-      await expect(forceStopButton.first()).toBeVisible()
-    }
-  })
+  }
 
   test('should have restart services button', async ({ page }) => {
     const restartButton = page.locator('button[data-testid="restart-services-button"], button').filter({ hasText: /restart services/i })

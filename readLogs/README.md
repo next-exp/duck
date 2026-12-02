@@ -81,8 +81,7 @@ Monitor system activity during a run:
 ```bash
 ./readLogs -config config.yaml
 
-# In another terminal, start a run
-curl -X POST http://localhost:1323/duck.v1.DuckAPI/StartRun
+# Start a run from the DUCK frontend
 
 # Watch logs appear in real-time
 ```

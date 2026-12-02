@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -50,7 +51,7 @@ func loggingMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func shouldForceStopFromMessage(message *duck.Message, localHost string) bool {
+func isWorkerFailureMessage(message *duck.Message, localHost string) bool {
 	if message == nil {
 		return false
 	}
@@ -58,7 +59,7 @@ func shouldForceStopFromMessage(message *duck.Message, localHost string) bool {
 		return false
 	}
 	// The API subscribes to the global error stream. Ignore its own error
-	// publications to avoid recursive force-stop loops from local control errors.
+	// publications to avoid recursive failure notifications from local control errors.
 	return message.Host != localHost
 }
 
@@ -102,23 +103,25 @@ func main() {
 		if *printMessages {
 			log.Printf("Message: %s", message)
 		}
-		if shouldForceStopFromMessage(message, "api") {
+		if isWorkerFailureMessage(message, "api") {
 			log.Printf(
-				"force-stop triggered by message host=%s type=%s stop_processes=%t value=%q run=%d",
+				"worker failure reported by message host=%s type=%s stop_processes=%t value=%q run=%d",
 				message.Host,
 				message.Type,
 				message.StopProcesses,
 				message.Value,
 				message.RunNumber,
 			)
-			ok, _ := apiServer.runTransition.tryBeginStop()
-			if ok {
-				hub := sentry.CurrentHub().Clone()
-				go func() {
-					defer recoverToErrorWithHub(&apiServer.runTransition, hub, "automatic-force-stop")
-					forceStopProcesses(apiServer)
-					apiServer.runTransition.setDone()
-				}()
+			if validID(message.RunInstanceID) {
+				// The worker retains the failure in its observation. Wake reconciliation
+				// promptly; a delayed publication can never retarget the active instance.
+				go func(target string) {
+					snap, err := apiServer.snapshot(context.Background())
+					if err != nil || snap.Current == nil || snap.Current.RunInstanceId != target {
+						return
+					}
+					_ = apiServer.advance(context.Background())
+				}(message.RunInstanceID)
 			}
 		}
 	}
@@ -144,6 +147,9 @@ func main() {
 	// Use StripPrefix to remove /daq before passing to the ConnectRPC handler
 	pathPrefix := "/daq"
 	mux.Handle(pathPrefix+path, http.StripPrefix(pathPrefix, handler))
+	lifecyclePath, lifecycleHandler := pbconnect.NewRunLifecycleV2Handler(apiServer, connect.WithInterceptors(sentryConnectInterceptor()))
+	mux.Handle(pathPrefix+lifecyclePath, http.StripPrefix(pathPrefix, lifecycleHandler))
+	go apiServer.driveLifecycle(context.Background())
 
 	// Add health check endpoint for Docker healthchecks (with prefix)
 	mux.HandleFunc(pathPrefix+"/health", func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +163,8 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 	metricsRegistry := prometheus.NewRegistry()
-	metricsRegistry.MustRegister(newAPIMetrics(apiServer.queries, &apiServer.runTransition))
+	metrics := newAPIMetrics(apiServer.queries, apiServer)
+	metricsRegistry.MustRegister(metrics)
 	mux.Handle("/metrics", promhttp.HandlerFor(metricsRegistry, promhttp.HandlerOpts{}))
 
 	// Apply middleware

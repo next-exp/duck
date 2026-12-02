@@ -17,9 +17,9 @@ import (
 var deviceControlMutex sync.Mutex
 var rpcTimeout = 10 * time.Second
 
-func connectToDeviceRPCServer(ip string, port int) devicepbconnect.RunControlClient {
+func connectToDeviceRPCServer(ip string, port int) devicepbconnect.SimulatorControlClient {
 	baseURL := fmt.Sprintf("http://%s:%d", ip, port)
-	return devicepbconnect.NewRunControlClient(
+	return devicepbconnect.NewSimulatorControlClient(
 		http.DefaultClient,
 		baseURL,
 	)
@@ -73,7 +73,7 @@ func (s *DuckAPIServer) StartTestDevices(ctx context.Context, req *connect.Reque
 			deviceCtx, cancel := context.WithTimeout(ctx, rpcTimeout)
 			defer cancel()
 
-			_, err := client.StartRun(deviceCtx, connect.NewRequest(&devicepb.DuckRequest{}))
+			_, err := client.Start(deviceCtx, connect.NewRequest(&devicepb.DuckRequest{}))
 			if err != nil {
 				errorMessages = append(errorMessages, fmt.Sprintf("Error starting %s: %v", deviceName, err))
 			}
@@ -140,7 +140,7 @@ func (s *DuckAPIServer) StopTestDevices(ctx context.Context, req *connect.Reques
 			deviceCtx, cancel := context.WithTimeout(ctx, rpcTimeout)
 			defer cancel()
 
-			_, err := client.StopRun(deviceCtx, connect.NewRequest(&devicepb.DuckRequest{}))
+			_, err := client.Stop(deviceCtx, connect.NewRequest(&devicepb.DuckRequest{}))
 			if err != nil {
 				errorMessages = append(errorMessages, fmt.Sprintf("Error stopping %s: %v", deviceName, err))
 			}

@@ -7,12 +7,8 @@ import "google/protobuf/timestamp.proto";
 // Web API Service for Duck Data Acquisition System
 service DuckAPI {
   // Run Control Operations
-  rpc StartRun(StartRunRequest) returns (StartRunResponse) {}
-  rpc StopRun(StopRunRequest) returns (StopRunResponse) {}
-  rpc ForceStopRun(ForceStopRunRequest) returns (ForceStopRunResponse) {}
   rpc GetProcessStates(GetProcessStatesRequest) returns (GetProcessStatesResponse) {}
   rpc RestartServices(RestartServicesRequest) returns (RestartServicesResponse) {}
-  rpc GetRunTransitionStatus(GetRunTransitionStatusRequest) returns (GetRunTransitionStatusResponse) {}
 
   // GDC Management
   rpc CreateGDC(CreateGDCRequest) returns (CreateGDCResponse) {}
@@ -72,24 +68,6 @@ message SuccessResponse {
 
 // ===== Run Control Messages =====
 
-message StartRunRequest {}
-message StartRunResponse {
-  bool success = 1;
-  string message = 2;
-}
-
-message StopRunRequest {}
-message StopRunResponse {
-  bool success = 1;
-  string message = 2;
-}
-
-message ForceStopRunRequest {}
-message ForceStopRunResponse {
-  bool success = 1;
-  string message = 2;
-}
-
 message GetProcessStatesRequest {}
 message GetProcessStatesResponse {
   bool success = 1;
@@ -99,12 +77,6 @@ message GetProcessStatesResponse {
 message RestartServicesRequest {}
 message RestartServicesResponse {
   bool success = 1;
-  string message = 2;
-}
-
-message GetRunTransitionStatusRequest {}
-message GetRunTransitionStatusResponse {
-  string state   = 1;
   string message = 2;
 }
 

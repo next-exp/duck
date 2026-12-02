@@ -125,6 +125,8 @@ func ResetDatabase(t *testing.T) {
 
 	// List of tables to truncate (in order to avoid foreign key constraints)
 	tables := []string{
+		"runInstances",
+		"runOperations",
 		"testDeviceParams",
 		"equipments",
 		"ldcs",
@@ -154,6 +156,9 @@ func ResetDatabase(t *testing.T) {
 	// Re-enable foreign key checks
 	_, err = db.Exec("SET FOREIGN_KEY_CHECKS=1")
 	require.NoError(t, err, "Failed to enable foreign key checks")
+
+	_, err = db.Exec("UPDATE runControl SET active_instance='', latest_request='', revision=UUID() WHERE id=1")
+	require.NoError(t, err)
 
 	// Re-seed the database
 	seedFile := filepath.Join(GetProjectRoot(), "integration_tests", "fixtures", "database", "integration_seed.sql")
@@ -464,31 +469,4 @@ func VerifyRunTimestamps(t *testing.T, run RunRecord) {
 	require.NotNil(t, run.Start, "Run start time should be set")
 	require.NotNil(t, run.Stop, "Run stop time should be set")
 	t.Logf("Run %d: start=%v, stop=%v", run.ID, run.Start, run.Stop)
-}
-
-func VerifyRunTimestampsSetWithoutStats(t *testing.T, runID int) {
-	run := GetRunRecord(t, runID)
-	require.NotNil(t, run.Start, "Run start time should be set (forceStop)")
-	require.NotNil(t, run.Stop, "Run stop time should be set (forceStop)")
-	t.Logf("Run %d (forceStop): start=%v, stop=%v", run.ID, run.Start, run.Stop)
-
-	dbConfig := GetSharedDBConfig()
-	db, err := duck.ParseDatabaseConfiguration(dbConfig)
-	require.NoError(t, err)
-	defer db.Close()
-
-	var eventCount, dataCount, errorCount int
-	err = db.QueryRow("SELECT COUNT(*) FROM events WHERE run = ?", runID).Scan(&eventCount)
-	require.NoError(t, err)
-	require.Equal(t, 0, eventCount, "Events should NOT be stored for forceStop")
-
-	err = db.QueryRow("SELECT COUNT(*) FROM data WHERE run = ?", runID).Scan(&dataCount)
-	require.NoError(t, err)
-	require.Equal(t, 0, dataCount, "Data should NOT be stored for forceStop")
-
-	err = db.QueryRow("SELECT COUNT(*) FROM errors WHERE run = ?", runID).Scan(&errorCount)
-	require.NoError(t, err)
-	require.Equal(t, 0, errorCount, "Errors should NOT be stored for forceStop")
-
-	t.Logf("Run %d: confirmed no statistics stored (events=%d, data=%d, errors=%d)", runID, eventCount, dataCount, errorCount)
 }

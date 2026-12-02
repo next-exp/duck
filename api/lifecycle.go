@@ -1,0 +1,388 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net"
+	"strconv"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+	duck "github.com/jmbenlloch/next_duck/pkg"
+	"github.com/jmbenlloch/next_duck/pkg/database"
+	pb "github.com/jmbenlloch/next_duck/rpc/api"
+)
+
+type lifecycleHead struct{ revision, active, latest string }
+type runRecord struct {
+	Run     *pb.Acquisition
+	Workers []workerTarget
+}
+type workerTarget struct {
+	Address, Slot string
+	ID            int
+	Released      bool
+}
+
+func timestamp() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+func conflict(msg string) error {
+	return connect.NewError(connect.CodeFailedPrecondition, errors.New(msg))
+}
+func validID(s string) bool {
+	id, err := uuid.Parse(s)
+	return err == nil && id.String() == s && id != uuid.Nil
+}
+func readHead(ctx context.Context, tx *sql.Tx, lock bool) (h lifecycleHead, err error) {
+	q := "SELECT revision,active_instance,latest_request FROM runControl WHERE id=1"
+	if lock {
+		q += " FOR UPDATE"
+	}
+	err = tx.QueryRowContext(ctx, q).Scan(&h.revision, &h.active, &h.latest)
+	return
+}
+func readRun(ctx context.Context, db database.DBTX, id string) (r runRecord, err error) {
+	var data []byte
+	if err = db.QueryRowContext(ctx, "SELECT record FROM runInstances WHERE instance=?", id).Scan(&data); err != nil {
+		return
+	}
+	err = json.Unmarshal(data, &r)
+	return
+}
+func readOperation(ctx context.Context, db database.DBTX, id string) (*pb.RunOperation, string, error) {
+	var data []byte
+	var pre string
+	if err := db.QueryRowContext(ctx, "SELECT record,precondition_id FROM runOperations WHERE request_id=?", id).Scan(&data, &pre); err != nil {
+		return nil, "", err
+	}
+	op := new(pb.RunOperation)
+	err := json.Unmarshal(data, op)
+	if err == nil && op.OperationId != "" && op.OperationId != id {
+		primary, _, e := readOperation(ctx, db, op.OperationId)
+		if e != nil {
+			return nil, "", e
+		}
+		op.Outcome, op.Detail, op.UpdatedAt = primary.Outcome, primary.Detail, primary.UpdatedAt
+	}
+	return op, pre, err
+}
+func saveRun(ctx context.Context, tx *sql.Tx, r *runRecord) error {
+	data, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE runInstances SET record=? WHERE instance=?", data, r.Run.RunInstanceId)
+	return err
+}
+func updateOutcome(ctx context.Context, tx *sql.Tx, id, outcome, detail string) error {
+	op, _, err := readOperation(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	op.Outcome = outcome
+	op.Detail = detail
+	op.UpdatedAt = timestamp()
+	data, err := json.Marshal(op)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE runOperations SET record=? WHERE request_id=?", data, id)
+	return err
+}
+func newRunRecord(ctx context.Context, tx *sql.Tx, request string) (*runRecord, error) {
+	c, err := duck.ReadConfigurationFromDB(database.New(tx))
+	if err != nil {
+		return nil, err
+	}
+	var start, stop sql.NullTime
+	if err = tx.QueryRowContext(ctx, "SELECT start,stop FROM runs WHERE id=? FOR UPDATE", c.RunNumber).Scan(&start, &stop); err != nil {
+		return nil, err
+	}
+	if start.Valid || stop.Valid {
+		return nil, conflict("latest numeric run is not an unused allocation")
+	}
+	r, err := describeRun(c, request)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkAvailableWorkers(ctx, r); err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(r)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, "INSERT INTO runInstances(instance,run_number,record) VALUES(?,?,?)", r.Run.RunInstanceId, c.RunNumber, data)
+	return r, err
+}
+func describeRun(c duck.Configuration, request string) (*runRecord, error) {
+	now := timestamp()
+	r := &runRecord{Run: &pb.Acquisition{RunInstanceId: uuid.NewString(), RunNumber: int32(c.RunNumber), Phase: "preparing", ConfigurationRevision: duck.ConfigurationRevision(c), CreatedAt: now, UpdatedAt: now, OperationId: request}}
+	r.stage("", "preparing", "")
+	add := func(id int, role, name, ip string, port int, req []string) {
+		address := "http://" + net.JoinHostPort(ip, strconv.Itoa(port))
+		r.Workers = append(r.Workers, workerTarget{Address: address, ID: id})
+		r.Run.Services = append(r.Run.Services, &pb.ServiceObservation{Name: name, Role: role, State: "pending", Requirements: req, ServiceId: int32(id), Endpoint: address})
+	}
+	gdcs := duck.EnabledGDCs(c.GDCs)
+	ldcs := duck.EnabledLDCs(c.LDCs)
+	if len(gdcs) == 0 || len(ldcs) == 0 {
+		return nil, conflict("at least one enabled GDC and LDC are required")
+	}
+	for _, g := range gdcs {
+		req := []string{duck.GDCListener}
+		if g.WriteOutput {
+			req = append(req, duck.GDCBinaryWriter)
+		} else {
+			req = append(req, "binary output disabled")
+		}
+		if g.Decode {
+			req = append(req, duck.GDCDecoder)
+			if c.Duck.DecoderWorkers < 1 {
+				return nil, conflict("decoder requires at least one worker")
+			}
+		}
+		if g.Decode && c.Decoder.WriteData {
+			req = append(req, duck.GDCDecodedWriters)
+		} else {
+			req = append(req, "decoded output disabled")
+		}
+		add(g.ID, "gdc", g.Name, g.IP, g.GRPCPort, req)
+	}
+	for _, l := range ldcs {
+		req := []string{duck.LDCConnections}
+		for _, eq := range l.Equipments {
+			if eq.Enabled {
+				req = append(req, duck.EquipmentSocket(eq.ID))
+			}
+		}
+		add(l.ID, "ldc", l.Name, l.IP, l.GRPCPort, req)
+	}
+	return r, nil
+}
+func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*pb.RunOperation, error) {
+	if !validID(id) || !validID(pre) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request and precondition require canonical UUIDs"))
+	}
+	tx, err := s.historyDB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	h, err := readHead(ctx, tx, true)
+	if err != nil {
+		return nil, err
+	}
+	old, prior, lookupErr := readOperation(ctx, tx, id)
+	if lookupErr == nil {
+		if prior != pre || old.Action != action {
+			return nil, conflict("request ID already used with different inputs")
+		}
+		if action == "claim" {
+			if h.active != old.RunInstanceId || h.latest != id {
+				return nil, conflict("acquisition handoff is no longer current")
+			}
+			r, e := readRun(ctx, tx, h.active)
+			if e != nil {
+				return nil, e
+			}
+			if r.Run.Phase != "acquiring" || r.reconcile(ctx) != "acquiring" {
+				return nil, conflict("original acquisition is no longer ready for handoff")
+			}
+		}
+		return old, nil
+	}
+	if !errors.Is(lookupErr, sql.ErrNoRows) {
+		return nil, lookupErr
+	}
+	var r *runRecord
+	outcome, detail := "accepted", ""
+	operationID := id
+	if action == "prepare" {
+		if h.active != "" || h.revision != pre {
+			return nil, conflict("idle revision changed")
+		}
+		r, err = newRunRecord(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		h.active = r.Run.RunInstanceId
+	} else {
+		record, e := readRun(ctx, tx, pre)
+		if errors.Is(e, sql.ErrNoRows) {
+			return nil, conflict("unknown run instance")
+		}
+		if e != nil {
+			return nil, e
+		}
+		r = &record
+		if h.active != pre {
+			if action == "claim" {
+				return nil, conflict("acquisition is no longer current")
+			}
+			switch r.Run.Phase {
+			case "aborted", "failed", "stopped":
+				outcome = "alreadyStopped"
+				if h.active != "" {
+					detail = "target already completed; the current instance differs"
+				}
+			default:
+				return nil, conflict("current run instance differs")
+			}
+		} else if (action == "stop" && (r.Run.Phase == "stopping" || r.Run.Phase == "aborting" || r.Run.Phase == "failing")) || (action == "abort" && r.Run.Phase == "aborting") {
+			operationID = r.Run.OperationId
+			outcome = r.Run.Phase
+		} else {
+			switch {
+			case action == "abort" && r.Run.Phase == "preparing":
+				err = updateOutcome(ctx, tx, r.Run.OperationId, "aborted", "operator requested abort")
+				r.Run.Phase = "aborting"
+			case action == "claim" && r.Run.Phase == "ready":
+				if e := verifyConfiguration(tx, r); e != nil {
+					return nil, e
+				}
+				if phase := r.reconcile(ctx); phase != "ready" {
+					return nil, conflict("worker readiness changed before acquisition handoff")
+				}
+				r.Run.Phase = "acquiring"
+				outcome = "acquiring"
+			case action == "stop" && (r.Run.Phase == "ready" || r.Run.Phase == "acquiring"):
+				r.Run.Phase = "stopping"
+			default:
+				return nil, conflict("action unavailable in phase " + r.Run.Phase)
+			}
+			if err != nil {
+				return nil, err
+			}
+			r.Run.OperationId = id
+			r.Run.UpdatedAt = timestamp()
+			r.stage("", r.Run.Phase, "")
+			if err = saveRun(ctx, tx, r); err != nil {
+				return nil, err
+			}
+		}
+	}
+	now := timestamp()
+	op := &pb.RunOperation{RequestId: id, OperationId: operationID, Action: action, RunInstanceId: r.Run.RunInstanceId, RunNumber: r.Run.RunNumber, Outcome: outcome, Detail: detail, AcceptedAt: now, UpdatedAt: now}
+	data, err := json.Marshal(op)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, "INSERT INTO runOperations(request_id,precondition_id,record) VALUES(?,?,?)", id, pre, data); err != nil {
+		return nil, err
+	}
+	if outcome != "alreadyStopped" && operationID == id {
+		if _, err = tx.ExecContext(ctx, "UPDATE runControl SET revision=?,active_instance=?,latest_request=? WHERE id=1", uuid.NewString(), h.active, id); err != nil {
+			return nil, err
+		}
+	}
+	return op, tx.Commit()
+}
+func (s *DuckAPIServer) PrepareRun(ctx context.Context, q *connect.Request[pb.PrepareRequest]) (*connect.Response[pb.RunOperation], error) {
+	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision)
+	return connect.NewResponse(op), e
+}
+func (s *DuckAPIServer) ClaimAcquisition(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
+	op, e := s.reserve(ctx, "claim", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	return connect.NewResponse(op), e
+}
+func (s *DuckAPIServer) StopRunInstance(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
+	op, e := s.reserve(ctx, "stop", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	return connect.NewResponse(op), e
+}
+func (s *DuckAPIServer) AbortPreparation(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
+	op, e := s.reserve(ctx, "abort", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	return connect.NewResponse(op), e
+}
+func (s *DuckAPIServer) GetRunInstance(ctx context.Context, q *connect.Request[pb.InstanceQuery]) (*connect.Response[pb.Acquisition], error) {
+	r, e := readRun(ctx, s.historyDB, q.Msg.RunInstanceId)
+	return connect.NewResponse(r.Run), lookupError(e)
+}
+func (s *DuckAPIServer) GetOperation(ctx context.Context, q *connect.Request[pb.OperationQuery]) (*connect.Response[pb.RunOperation], error) {
+	op, _, e := readOperation(ctx, s.historyDB, q.Msg.RequestId)
+	return connect.NewResponse(op), lookupError(e)
+}
+func lookupError(e error) error {
+	if errors.Is(e, sql.ErrNoRows) {
+		return connect.NewError(connect.CodeNotFound, e)
+	}
+	return e
+}
+func (s *DuckAPIServer) snapshot(ctx context.Context) (*pb.ControlSnapshot, error) {
+	tx, e := s.historyDB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if e != nil {
+		return nil, e
+	}
+	defer tx.Rollback()
+	h, e := readHead(ctx, tx, false)
+	if e != nil {
+		return nil, e
+	}
+	snap := &pb.ControlSnapshot{Revision: h.revision, Phase: "idle", Actions: []string{"start"}}
+	if h.latest != "" {
+		snap.LatestOperation, _, e = readOperation(ctx, tx, h.latest)
+		if e != nil {
+			return nil, e
+		}
+	}
+	if h.active != "" {
+		r, e := readRun(ctx, tx, h.active)
+		if e != nil {
+			return nil, e
+		}
+		snap.Current = r.Run
+		snap.Phase = r.Run.Phase
+		snap.Actions = nil
+		switch snap.Phase {
+		case "preparing":
+			snap.Actions = []string{"abort"}
+		case "acquiring":
+			snap.Actions = []string{"stop"}
+		case "ready":
+			snap.Actions = []string{"stop"}
+			snap.ReadyForAcquisition = true
+		}
+	}
+	return snap, tx.Commit()
+}
+func (s *DuckAPIServer) GetRunControlState(ctx context.Context, _ *connect.Request[pb.StateQuery]) (*connect.Response[pb.ControlSnapshot], error) {
+	snap, e := s.snapshot(ctx)
+	if e == nil && snap.Phase == "idle" {
+		c, err := duck.ReadConfigurationFromDB(s.queries)
+		if err != nil {
+			return nil, err
+		}
+		r, err := describeRun(c, "")
+		if err == nil {
+			err = checkAvailableWorkers(ctx, r)
+		}
+		if err != nil {
+			snap.Phase = "unavailable"
+			snap.Actions = nil
+			snap.Detail = err.Error()
+		}
+	}
+	if e == nil && (snap.Phase == "ready" || snap.Phase == "acquiring") { // Fresh ownership observations before a client hands off to hardware.
+		if e = s.advance(ctx); e == nil {
+			snap, e = s.snapshot(ctx)
+		}
+	}
+	return connect.NewResponse(snap), e
+}
+
+func verifyConfiguration(tx *sql.Tx, r *runRecord) error {
+	c, e := duck.ReadConfigurationFromDB(database.New(tx))
+	if e != nil {
+		return e
+	}
+	if duck.ConfigurationRevision(c) != r.Run.ConfigurationRevision {
+		return conflict("configuration changed during acquisition preparation")
+	}
+	return nil
+}
+
+func (r *runRecord) stage(service, state, detail string) {
+	r.Run.Stages = append(r.Run.Stages, &pb.StageEvent{At: timestamp(), Service: service, State: state, Detail: detail})
+}

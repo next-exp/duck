@@ -30,7 +30,7 @@ func TestAPIMetrics(t *testing.T) {
 			q := new(mocks.Querier)
 			q.On("GetLatestRunWithTimestamp", mock.Anything).Return(tc.run, tc.err).Once()
 			registry := prometheus.NewRegistry()
-			registry.MustRegister(newAPIMetrics(q, &RunTransition{}))
+			registry.MustRegister(newAPIMetrics(q, nil))
 			recorder := httptest.NewRecorder()
 			promhttp.HandlerFor(registry, promhttp.HandlerOpts{}).ServeHTTP(recorder, httptest.NewRequest("GET", "/metrics", nil))
 			if recorder.Code != 200 {

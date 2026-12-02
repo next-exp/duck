@@ -25,15 +25,17 @@ func (w *osFileWrapper) Close() error {
 	return w.file.Close()
 }
 
-func binaryWriter(s *server, dataCh chan []byte, filenumber int, path string) {
+func binaryWriter(s *server, dataCh chan []byte, filenumber int, path string, ready ...chan<- error) {
 	var fd *os.File
 	var err error
 	fd, err = openFile(s, filenumber, path)
 	if err != nil {
+		signalWriter(ready, err)
 		stopOnIOError(s, err)
 		return
 	}
 
+	signalWriter(ready, nil)
 	// Wrap the os.File to implement fileWriter interface
 	writer := &osFileWrapper{file: fd}
 	binaryWriterWithFile(s, dataCh, writer)

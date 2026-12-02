@@ -84,7 +84,7 @@ gui/
 - Start/Stop data acquisition
 - Monitor run status in real-time
 - View current run number
-- Emergency stop (force stop)
+- Abort preparation of the displayed run
 
 ### Configuration Management
 
@@ -123,10 +123,6 @@ const transport = createConnectTransport({
 });
 
 const client = createPromiseClient(DuckAPI, transport);
-
-// Start a run
-const response = await client.startRun({});
-console.log(`Started run ${response.runNumber}`);
 
 // Get GDCs
 const gdcs = await client.getGDCs({});

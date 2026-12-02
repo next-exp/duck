@@ -1,0 +1,88 @@
+syntax = "proto3";
+package apiService;
+
+option go_package = "github.com/jmbenlloch/next_duck/rpc/api";
+
+// All commands are scoped to the caller's displayed state. All IDs are opaque.
+service RunLifecycleV2 {
+  rpc GetRunControlState(StateQuery) returns (ControlSnapshot) {}
+  rpc PrepareRun(PrepareRequest) returns (RunOperation) {}
+  // Serialize the external controller's final handoff against Stop/abort.
+  rpc ClaimAcquisition(TargetRequest) returns (RunOperation) {}
+  rpc StopRunInstance(TargetRequest) returns (RunOperation) {}
+  rpc AbortPreparation(TargetRequest) returns (RunOperation) {}
+  rpc GetOperation(OperationQuery) returns (RunOperation) {}
+  rpc GetRunInstance(InstanceQuery) returns (Acquisition) {}
+}
+message StateQuery {}
+message PrepareRequest {
+  string request_id = 1;
+  string expected_idle_revision = 2;
+}
+message TargetRequest {
+  string request_id = 1;
+  string expected_run_instance_id = 2;
+}
+message OperationQuery {
+  string request_id = 1;
+}
+message InstanceQuery {
+  string run_instance_id = 1;
+}
+message RunOperation {
+  string request_id = 1;
+  string action = 2;
+  string run_instance_id = 3;
+  int32 run_number = 4;
+  string outcome = 5;
+  string detail = 6;
+  string accepted_at = 7;
+  string updated_at = 8;
+  string operation_id = 9;
+}
+message ServiceObservation {
+  string name = 1;
+  string role = 2;
+  string state = 3;
+  string observed_at = 4;
+  string detail = 5;
+  string run_instance_id = 6;
+  string configuration_revision = 7;
+  repeated string requirements = 8;
+  int64 events = 9;
+  int64 bytes = 10;
+  int64 errors = 11;
+  bool statistics_available = 12;
+  int32 service_id = 13;
+  string endpoint = 14;
+  repeated string ready_components = 15;
+}
+message StageEvent {
+  string at = 1;
+  string service = 2;
+  string state = 3;
+  string detail = 4;
+}
+message Acquisition {
+  string run_instance_id = 1;
+  int32 run_number = 2;
+  string phase = 3;
+  string configuration_revision = 4;
+  repeated ServiceObservation services = 5;
+  string detail = 6;
+  string created_at = 7;
+  string updated_at = 8;
+  string operation_id = 9;
+  repeated StageEvent stages = 10;
+  string ready_at = 11;
+  string finished_at = 12;
+}
+message ControlSnapshot {
+  string revision = 1;
+  string phase = 2;
+  Acquisition current = 3;
+  RunOperation latest_operation = 4;
+  repeated string actions = 5;
+  bool ready_for_acquisition = 6;
+  string detail = 7;
+}

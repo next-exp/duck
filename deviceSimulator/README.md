@@ -100,8 +100,8 @@ Run as ConnectRPC service (default mode):
 ```
 
 Control via ConnectRPC (same interface as test device):
-- `StartRun()` - Begin replay
-- `StopRun()` - Stop replay
+- `SimulatorControl.Start()` - Begin replay
+- `SimulatorControl.Stop()` - Stop replay
 - `GetState()` - Get current state
 - `GetRunStatistics()` - Get event/packet/error counts
 - `PingDevices()` - Health check

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	duck "github.com/jmbenlloch/next_duck/pkg"
@@ -61,44 +63,13 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 		s.logger.Slog.Error(message.Error())
 	}
 
+	if !decode {
+		decoderConfig.WriteData = false
+	}
 	bytesInFile := 0
 	subRun := 0
 	s.metrics.subRunCounter.Set(float64(subRun))
 	nLDCs := countEnabledLDCs(ldcs)
-
-	writerChannels := WriterChannels{
-		binaryEvtCh:   make(chan []byte, writerChSize),
-		decodedTrg1Ch: make(chan DecodedWriterEvent, writerChSize),
-		decodedTrg2Ch: make(chan DecodedWriterEvent, writerChSize),
-		fileCloser:    createFileCloserChannels(writerChSize),
-	}
-
-	if writeOutputEnable {
-		s.logger.OutputFile(gdcConfiguration.Name, subRun)
-		go binaryWriter(s, writerChannels.binaryEvtCh, subRun, path)
-		s.metrics.filesOpenedCounter.Inc()
-	}
-	if decoderConfig.WriteData {
-		s.logger.OutputFile(gdcConfiguration.Name, subRun)
-		go fileCloser(s, writerChannels.fileCloser, subRun, fileCloserTimeout)
-		if decoderConfig.SplitTrigger {
-			go decodedWriter(s, writerChannels.decodedTrg1Ch, writerChannels.fileCloser.EvtWritten,
-				writerChannels.fileCloser.CloseFiles, subRun, Trg1, path)
-			go decodedWriter(s, writerChannels.decodedTrg2Ch, writerChannels.fileCloser.EvtWritten,
-				writerChannels.fileCloser.CloseFiles, subRun, Trg2, path)
-			s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg1.String()}).Inc()
-			s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg2.String()}).Inc()
-		} else {
-			go decodedWriter(s, writerChannels.decodedTrg1Ch, writerChannels.fileCloser.EvtWritten,
-				writerChannels.fileCloser.CloseFiles, subRun, Trg0, path)
-			s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg0.String()}).Inc()
-		}
-	}
-
-	decoderJobsCh := make(chan DecoderJob, decoderChSize)
-	if decode {
-		launchDecoderWorkers(s, nDecoderWorkers, decoderJobsCh)
-	}
 
 	// metrics
 	metricsChBufferSize, ok := s.getContext().Value("metricsChBufferSize").(int)
@@ -107,9 +78,75 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 		s.logger.Slog.Error(message.Error())
 		return
 	}
-	metrics := make(chan int, metricsChBufferSize)
-	go duck.ProcessMetrics(metrics, s.logger, s.metrics.eventCounter, s.metrics.sizeCounter, s.ctx, duck.RealTicker{})
+	var tasks sync.WaitGroup
+	defer tasks.Wait()
+	launch := func(f func()) { tasks.Add(1); go func() { defer tasks.Done(); f() }() }
+	// Capture the subrun and its channels for the whole lifetime of each writer.
+	openWriters := func(file int) (WriterChannels, chan error, int) {
+		w := WriterChannels{binaryEvtCh: make(chan []byte, writerChSize), decodedTrg1Ch: make(chan DecodedWriterEvent, writerChSize), decodedTrg2Ch: make(chan DecodedWriterEvent, writerChSize), fileCloser: createFileCloserChannels(writerChSize)}
+		ready := make(chan error, 3)
+		count := 0
+		if writeOutputEnable {
+			count++
+			s.metrics.filesOpenedCounter.Inc()
+			s.logger.OutputFile(gdcConfiguration.Name, file)
+			launch(func() { binaryWriter(s, w.binaryEvtCh, file, path, ready) })
+		}
+		if decoderConfig.WriteData {
+			s.logger.OutputFile(gdcConfiguration.Name, file)
+			launch(func() { fileCloser(s, w.fileCloser, file, fileCloserTimeout) })
+			openDecoded := func(trigger TriggerType, ch chan DecodedWriterEvent) {
+				count++
+				s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": trigger.String()}).Inc()
+				launch(func() {
+					decodedWriter(s, ch, w.fileCloser.EvtWritten, w.fileCloser.CloseFiles, file, trigger, path, ready)
+				})
+			}
+			if decoderConfig.SplitTrigger {
+				openDecoded(Trg1, w.decodedTrg1Ch)
+				openDecoded(Trg2, w.decodedTrg2Ch)
+			} else {
+				openDecoded(Trg0, w.decodedTrg1Ch)
+			}
+		}
+		return w, ready, count
+	}
+	closeWriters := func(w WriterChannels) {
+		close(w.binaryEvtCh)
+		if decoderConfig.WriteData {
+			w.fileCloser.DataEnd <- true
+		}
+	}
+	awaitWriters := func(opened chan error, count int) {
+		for i := 0; i < count; i++ {
+			if err := <-opened; err != nil {
+				s.stopOnLocalError(err.Error())
+			}
+		}
+	}
+	writerChannels, opened, expected := openWriters(subRun)
+	decoderJobsCh := make(chan DecoderJob, decoderChSize)
+	if decode {
+		launchDecoderWorkers(s, nDecoderWorkers, decoderJobsCh, launch)
+	}
 
+	metrics := make(chan int, metricsChBufferSize)
+	defer close(metrics)
+	launch(func() {
+		duck.ProcessMetrics(metrics, s.logger, s.metrics.eventCounter, s.metrics.sizeCounter, context.WithoutCancel(s.getContext()), duck.RealTicker{})
+	})
+
+	awaitWriters(opened, expected)
+	if s.getContext().Err() == nil {
+		attempt := duck.Attempt(s.getContext())
+		if writeOutputEnable {
+			attempt.Confirm(duck.GDCBinaryWriter)
+		}
+		if decoderConfig.WriteData {
+			attempt.Confirm(duck.GDCDecodedWriters)
+		}
+	}
+	s.markReady()
 	evtCount := 0
 	for {
 		select {
@@ -118,8 +155,7 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 			s.logger.Slog.Info(message)
 			// Close decoder jobs channel, waiting for the workers to exhaust remaining events
 			close(decoderJobsCh)
-			writerChannels.fileCloser.DataEnd <- true
-			close(writerChannels.binaryEvtCh)
+			closeWriters(writerChannels)
 			return
 		case ldcData := <-dataChannel:
 			mountEvent(s, &eventData, &ldcData, writerChannels, &bytesInFile, gdcID, nLDCs, metrics, decoderConfig, decoderJobsCh)
@@ -127,39 +163,9 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 				//fmt.Printf("bytesInFile: %d, maxFileSize: %d\n", bytesInFile, maxFilesize)
 				subRun++
 				s.metrics.subRunCounter.Set(float64(subRun))
-				s.logger.OutputFile(gdcConfiguration.Name, subRun)
-				if writeOutputEnable {
-					// Close current files
-					close(writerChannels.binaryEvtCh)
-
-					// Open new files
-					writerChannels.binaryEvtCh = make(chan []byte, writerChSize)
-					go binaryWriter(s, writerChannels.binaryEvtCh, subRun, path)
-					s.metrics.filesOpenedCounter.Inc()
-				}
-				if decoderConfig.WriteData {
-					// Close current files
-					writerChannels.fileCloser.DataEnd <- true
-
-					// Open new files
-					writerChannels.decodedTrg1Ch = make(chan DecodedWriterEvent, writerChSize)
-					writerChannels.decodedTrg2Ch = make(chan DecodedWriterEvent, writerChSize)
-					writerChannels.fileCloser = createFileCloserChannels(writerChSize)
-
-					go fileCloser(s, writerChannels.fileCloser, subRun, fileCloserTimeout)
-					if decoderConfig.SplitTrigger {
-						go decodedWriter(s, writerChannels.decodedTrg1Ch, writerChannels.fileCloser.EvtWritten,
-							writerChannels.fileCloser.CloseFiles, subRun, Trg1, path)
-						go decodedWriter(s, writerChannels.decodedTrg2Ch, writerChannels.fileCloser.EvtWritten,
-							writerChannels.fileCloser.CloseFiles, subRun, Trg2, path)
-						s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg1.String()}).Inc()
-						s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg2.String()}).Inc()
-					} else {
-						go decodedWriter(s, writerChannels.decodedTrg1Ch, writerChannels.fileCloser.EvtWritten,
-							writerChannels.fileCloser.CloseFiles, subRun, Trg0, path)
-						s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": Trg0.String()}).Inc()
-					}
-				}
+				closeWriters(writerChannels)
+				writerChannels, opened, expected = openWriters(subRun)
+				awaitWriters(opened, expected)
 				bytesInFile = 0
 			}
 			evtCount++
@@ -192,30 +198,42 @@ func mountEvent(s *server, eventData *map[int]map[int][]byte, ldcData *LDCData, 
 		gdcData := addGDCHeader((*eventData)[ldcData.EventID], ldcData.EventID, gdcID, runNumber)
 		*bytesInFile += len(gdcData)
 
-		// FileCloser is only used for the decoder writer.
-		// if not using the decoder, this has to be skipped, otherwise it will saturate the channel
-		if decoderConfig.WriteData {
-			writerChs.fileCloser.EvtReceived <- ldcData.EventID
-		}
-
 		if writeOutputEnable {
-			writerChs.binaryEvtCh <- gdcData
+			select {
+			case writerChs.binaryEvtCh <- gdcData:
+			case <-s.getContext().Done():
+				return
+			}
 			s.metrics.evtsWaitingBinaryWriterCounter.Set(float64(len(writerChs.binaryEvtCh)))
 		}
 
 		if decode {
 			s.metrics.evtsWaitingDecodeCounter.Set(float64(len(decoderJobsCh)))
-			decoderJobsCh <- DecoderJob{
+			job := DecoderJob{
 				DuckEventID:   ldcData.EventID,
 				Data:          gdcData,
 				WritersCh:     writerChs,
 				DecoderConfig: decoderConfig,
 			}
+			select {
+			case decoderJobsCh <- job:
+			case <-s.getContext().Done():
+				return
+			}
+		}
+		if decode && decoderConfig.WriteData {
+			writerChs.fileCloser.EvtReceived <- ldcData.EventID
 		}
 
 		metrics <- len(gdcData)
 
 		delete(*eventData, ldcData.EventID)
 		s.metrics.incompleteEventsCounter.Dec()
+	}
+}
+
+func signalWriter(ch []chan<- error, err error) {
+	if len(ch) > 0 {
+		ch[0] <- err
 	}
 }

@@ -2,9 +2,15 @@ syntax = "proto3";
 option go_package = "github.com/jmbenlloch/next_duck/rpc/control";
 package rpcControl;
 
+service SimulatorControl {
+  rpc Start(DuckRequest) returns (DuckReply) {}
+  rpc Stop(DuckRequest) returns (DuckReply) {}
+  rpc GetState(DuckRequest) returns (DuckReply) {}
+  rpc PingDevices(DuckRequest) returns (PingReply) {}
+  rpc GetRunStatistics(DuckRequest) returns (RunStatisticsReply) {}
+}
+
 service RunControl {
-  rpc StartRun(DuckRequest) returns (DuckReply) {}
-  rpc StopRun(DuckRequest) returns (DuckReply) {}
   rpc GetState(DuckRequest) returns (DuckReply) {}
   rpc PingDevices(DuckRequest) returns (PingReply) {}
   rpc GetRunStatistics(DuckRequest) returns (RunStatisticsReply) {}

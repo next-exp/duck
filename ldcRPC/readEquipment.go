@@ -83,7 +83,12 @@ func readUDPSocket(s *server, conn UDPConn, buffer *[]byte, position int, device
 		// Mark position as in use after writing
 		bufferTracking.MarkPositionInUse(bufferIndex)
 		data := RingBufferData{data: (*buffer)[position : position+size], position: bufferIndex}
-		*recvChannel <- data
+		select {
+		case *recvChannel <- data:
+		case <-s.getContext().Done():
+			bufferTracking.ReleasePosition(bufferIndex)
+			return position, 0
+		}
 		position += packetBufferSize
 		if position >= packetBufferSize*nPacketsInBuffer {
 			position = 0
@@ -140,6 +145,7 @@ func readoutEquipment(s *server, equipment duck.Equipment, recvChannel chan Ring
 		return
 	}
 
+	duck.Attempt(s.getContext()).Confirm(duck.EquipmentSocket(equipment.ID))
 	// Signal that socket is ready
 	if readyChan != nil {
 		readyChan <- struct{}{}

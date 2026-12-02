@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,38 +16,35 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/control"
 )
 
-// TestServer_StartRun_StateTransition tests INITIALIZED -> RUNNING state transition
+// TestServer_StartRun_StateTransition tests INITIALIZED -> STARTING state transition
 func TestServer_StartRun_StateTransition(t *testing.T) {
 	s := createTestServer()
 	require.Equal(t, duck.INITIALIZED, s.getState())
 
 	// Call actual StartRun method
-	req := connect.NewRequest(&pb.DuckRequest{})
-	resp, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 
 	// Verify
 	require.NoError(t, err)
-	assert.Equal(t, "Started", resp.Msg.Message)
-	assert.Equal(t, duck.RUNNING, s.getState())
+
+	assert.Equal(t, duck.STARTING, s.getState())
 }
 
-// TestServer_StopRun_StateTransition tests RUNNING -> STOPPING state transition
+// TestServer_StopRun_StateTransition tests STARTING -> STOPPING state transition
 func TestServer_StopRun_StateTransition(t *testing.T) {
 	s := createTestServer()
 
 	// Start first
-	startReq := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), startReq)
+	err := s.start(nil)
 	require.NoError(t, err)
-	require.Equal(t, duck.RUNNING, s.getState())
+	require.Equal(t, duck.STARTING, s.getState())
 
 	// Stop
-	stopReq := connect.NewRequest(&pb.DuckRequest{})
-	resp, err := s.StopRun(context.Background(), stopReq)
+	err = s.stop()
 
 	// Verify
 	require.NoError(t, err)
-	assert.Equal(t, "Stopped", resp.Msg.Message)
+
 	// State should be STOPPING immediately after StopRun (gdcServer sets INITIALIZED asynchronously)
 	assert.Equal(t, duck.STOPPING, s.getState())
 }
@@ -61,13 +59,13 @@ func TestServer_GetState_ReturnsCurrentState(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "INITIALIZED", resp.Msg.Message)
 
-	// Start and test RUNNING state
-	_, err = s.StartRun(context.Background(), req)
+	// Start and test STARTING state
+	err = s.start(nil)
 	require.NoError(t, err)
 
 	resp, err = s.GetState(context.Background(), req)
 	require.NoError(t, err)
-	assert.Equal(t, "RUNNING", resp.Msg.Message)
+	assert.Equal(t, "STARTING", resp.Msg.Message)
 }
 
 // TestServer_GetRunStatistics_ReturnsCounters tests that GetRunStatistics returns correct metrics
@@ -122,64 +120,59 @@ func TestServer_StartRun_AlreadyRunning(t *testing.T) {
 	s := createTestServer()
 
 	// Start first time
-	req := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
-	require.Equal(t, duck.RUNNING, s.getState())
+	require.Equal(t, duck.STARTING, s.getState())
 
 	// Try to start again
-	resp, err := s.StartRun(context.Background(), req)
+	err = s.start(nil)
 
-	// Should return error message (not nil error - this is RPC convention)
-	require.NoError(t, err)
-	assert.Equal(t, "Cannot start before stop", resp.Msg.Message)
-	assert.Equal(t, duck.RUNNING, s.getState()) // State unchanged
+	// Should return error message
+	require.EqualError(t, err, "Cannot start before stop")
+	assert.Equal(t, duck.STARTING, s.getState()) // State unchanged
 }
 
-// TestServer_StopRun_NotStarted tests error handling when stopping without starting
+// TestServer_StopRun_NotStarted checks idempotent stop while idle
 func TestServer_StopRun_NotStarted(t *testing.T) {
 	s := createTestServer()
 	require.Equal(t, duck.INITIALIZED, s.getState())
 
 	// Try to stop without starting
-	req := connect.NewRequest(&pb.DuckRequest{})
-	resp, err := s.StopRun(context.Background(), req)
+	err := s.stop()
 
 	require.NoError(t, err)
-	assert.Equal(t, "Can not stop before start", resp.Msg.Message)
 	assert.Equal(t, duck.INITIALIZED, s.getState()) // State unchanged
 }
 
 // TestServer_MultipleStartStopCycles tests multiple start/stop cycles
 func TestServer_MultipleStartStopCycles(t *testing.T) {
 	s := createTestServer()
-	req := connect.NewRequest(&pb.DuckRequest{})
 
 	// Cycle 1
 	require.Equal(t, duck.INITIALIZED, s.getState())
 
-	resp, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "Started", resp.Msg.Message)
-	assert.Equal(t, duck.RUNNING, s.getState())
 
-	resp, err = s.StopRun(context.Background(), req)
+	assert.Equal(t, duck.STARTING, s.getState())
+
+	err = s.stop()
 	require.NoError(t, err)
-	assert.Equal(t, "Stopped", resp.Msg.Message)
+
 	assert.Equal(t, duck.STOPPING, s.getState())
 
 	// Manually reset state for next cycle (simulating gdcServer)
 	s.setState(duck.INITIALIZED)
 
 	// Cycle 2
-	resp, err = s.StartRun(context.Background(), req)
+	err = s.start(nil)
 	require.NoError(t, err)
-	assert.Equal(t, "Started", resp.Msg.Message)
-	assert.Equal(t, duck.RUNNING, s.getState())
 
-	resp, err = s.StopRun(context.Background(), req)
+	assert.Equal(t, duck.STARTING, s.getState())
+
+	err = s.stop()
 	require.NoError(t, err)
-	assert.Equal(t, "Stopped", resp.Msg.Message)
+
 	assert.Equal(t, duck.STOPPING, s.getState())
 }
 
@@ -188,23 +181,17 @@ func TestServer_StateTransitions_InvalidTransitions(t *testing.T) {
 	t.Run("Cannot start when STOPPING", func(t *testing.T) {
 		s := createTestServer()
 		s.setState(duck.STOPPING)
+		err := s.start(nil)
 
-		req := connect.NewRequest(&pb.DuckRequest{})
-		resp, err := s.StartRun(context.Background(), req)
-
-		require.NoError(t, err)
-		assert.Equal(t, "Cannot start before stop", resp.Msg.Message)
+		require.EqualError(t, err, "Cannot start before stop")
 	})
 
-	t.Run("Cannot stop when INITIALIZED", func(t *testing.T) {
+	t.Run("Stop when INITIALIZED is idempotent", func(t *testing.T) {
 		s := createTestServer()
 		require.Equal(t, duck.INITIALIZED, s.getState())
-
-		req := connect.NewRequest(&pb.DuckRequest{})
-		resp, err := s.StopRun(context.Background(), req)
+		err := s.stop()
 
 		require.NoError(t, err)
-		assert.Equal(t, "Can not stop before start", resp.Msg.Message)
 	})
 }
 
@@ -344,7 +331,7 @@ func createTestServer() *server {
 
 // TestServer_StartRun_ConcurrentAccess tests that concurrent StartRun calls are handled correctly
 // This test exposes a potential race condition where multiple goroutines could pass the INITIALIZED check
-// before any of them sets the state to RUNNING
+// before any of them sets the state to STARTING
 func TestServer_StartRun_ConcurrentAccess(t *testing.T) {
 	s := createTestServer()
 	require.Equal(t, duck.INITIALIZED, s.getState())
@@ -355,15 +342,12 @@ func TestServer_StartRun_ConcurrentAccess(t *testing.T) {
 	s.metrics.evtErrorCounter.Set(5)
 
 	numGoroutines := 10
-	results := make(chan string, numGoroutines)
+	results := make(chan error, numGoroutines)
 
 	// Launch multiple StartRun calls concurrently
 	for i := 0; i < numGoroutines; i++ {
 		go func() {
-			req := connect.NewRequest(&pb.DuckRequest{})
-			resp, err := s.StartRun(context.Background(), req)
-			require.NoError(t, err)
-			results <- resp.Msg.Message
+			results <- s.start(nil)
 		}()
 	}
 
@@ -372,9 +356,9 @@ func TestServer_StartRun_ConcurrentAccess(t *testing.T) {
 	errorCount := 0
 	for i := 0; i < numGoroutines; i++ {
 		result := <-results
-		if result == "Started" {
+		if result == nil {
 			successCount++
-		} else if result == "Cannot start before stop" {
+		} else if result.Error() == "Cannot start before stop" {
 			errorCount++
 		}
 	}
@@ -383,8 +367,8 @@ func TestServer_StartRun_ConcurrentAccess(t *testing.T) {
 	assert.Equal(t, 1, successCount, "Exactly one StartRun should succeed")
 	assert.Equal(t, numGoroutines-1, errorCount, "All others should fail")
 
-	// Final state should be RUNNING
-	assert.Equal(t, duck.RUNNING, s.getState())
+	// Final state should be STARTING
+	assert.Equal(t, duck.STARTING, s.getState())
 
 	// Metrics should be reset to zero (side effect of StartRun)
 	assert.Equal(t, int64(0), s.metrics.GetEventCounter())
@@ -397,39 +381,23 @@ func TestServer_StopRun_ConcurrentAccess(t *testing.T) {
 	s := createTestServer()
 
 	// Start first
-	startReq := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), startReq)
+	err := s.start(nil)
 	require.NoError(t, err)
-	require.Equal(t, duck.RUNNING, s.getState())
+	require.Equal(t, duck.STARTING, s.getState())
 
 	numGoroutines := 10
-	results := make(chan string, numGoroutines)
+	results := make(chan error, numGoroutines)
 
 	// Launch multiple StopRun calls concurrently
 	for i := 0; i < numGoroutines; i++ {
 		go func() {
-			req := connect.NewRequest(&pb.DuckRequest{})
-			resp, err := s.StopRun(context.Background(), req)
-			require.NoError(t, err)
-			results <- resp.Msg.Message
+			results <- s.stop()
 		}()
 	}
 
-	// Collect results
-	successCount := 0
-	errorCount := 0
 	for i := 0; i < numGoroutines; i++ {
-		result := <-results
-		if result == "Stopped" {
-			successCount++
-		} else if result == "Can not stop before start" {
-			errorCount++
-		}
+		require.NoError(t, <-results)
 	}
-
-	// The mutex implementation guarantees exactly one goroutine succeeds
-	assert.Equal(t, 1, successCount, "Exactly one StopRun should succeed")
-	assert.Equal(t, numGoroutines-1, errorCount, "All others should fail")
 
 	// Final state should be STOPPING (gdcServer sets INITIALIZED asynchronously)
 	assert.Equal(t, duck.STOPPING, s.getState())
@@ -443,17 +411,15 @@ func TestServer_StartStop_RaceCondition(t *testing.T) {
 		s := createTestServer()
 
 		// Start
-		startReq := connect.NewRequest(&pb.DuckRequest{})
-		startResp, err := s.StartRun(context.Background(), startReq)
+		err := s.start(nil)
 		require.NoError(t, err)
-		assert.Equal(t, "Started", startResp.Msg.Message)
-		assert.Equal(t, duck.RUNNING, s.getState())
+
+		assert.Equal(t, duck.STARTING, s.getState())
 
 		// Stop
-		stopReq := connect.NewRequest(&pb.DuckRequest{})
-		stopResp, err := s.StopRun(context.Background(), stopReq)
+		err = s.stop()
 		require.NoError(t, err)
-		assert.Equal(t, "Stopped", stopResp.Msg.Message)
+
 		// State is STOPPING after StopRun (gdcServer sets INITIALIZED asynchronously)
 		assert.Equal(t, duck.STOPPING, s.getState())
 	}
@@ -481,12 +447,10 @@ func TestServer_StartRun_ResetsMetrics(t *testing.T) {
 	assert.Equal(t, int64(5), s.metrics.GetEvtErrorCounter())
 
 	// Start the run (should reset metrics)
-	req := connect.NewRequest(&pb.DuckRequest{})
-	resp, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 
 	// Verify
 	require.NoError(t, err)
-	assert.Equal(t, "Started", resp.Msg.Message)
 
 	// All metrics should be reset to zero
 	assert.Equal(t, int64(0), s.metrics.GetEventCounter(), "Event counter should be reset")
@@ -497,25 +461,26 @@ func TestServer_StartRun_ResetsMetrics(t *testing.T) {
 // TestServer_StartRun_MetricsResetAcrossCycles verifies metrics reset across multiple cycles
 func TestServer_StartRun_MetricsResetAcrossCycles(t *testing.T) {
 	s := createTestServer()
-	req := connect.NewRequest(&pb.DuckRequest{})
 
 	// First cycle
 	s.metrics.eventCounter.Set(100)
 	s.metrics.sizeCounter.Set(50000)
 
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), s.metrics.GetEventCounter())
 
 	// Stop and verify
-	_, err = s.StopRun(context.Background(), req)
+	err = s.stop()
 	require.NoError(t, err)
+
+	s.setState(duck.INITIALIZED) // The collector has finished draining.
 
 	// Second cycle
 	s.metrics.eventCounter.Set(200)
 	s.metrics.sizeCounter.Set(100000)
 
-	_, err = s.StartRun(context.Background(), req)
+	err = s.start(nil)
 	require.NoError(t, err)
 
 	// Metrics should be reset again
@@ -532,8 +497,7 @@ func TestServer_StartRun_ContextSetup(t *testing.T) {
 	require.Nil(t, s.ctx.Value("server"), "server should not be set initially")
 
 	// Start the run
-	req := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
 
 	// Verify context values are set
@@ -550,8 +514,7 @@ func TestServer_StartRun_ContextCancellation(t *testing.T) {
 	s := createTestServer()
 
 	// Start the run
-	req := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
 
 	// Get the cancel function from context
@@ -575,8 +538,7 @@ func TestServer_MultipleContextCreations(t *testing.T) {
 	s := createTestServer()
 
 	// First start
-	req := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
 
 	firstCtx := s.ctx
@@ -584,11 +546,13 @@ func TestServer_MultipleContextCreations(t *testing.T) {
 	require.True(t, ok, "cancelCtx should be set after first StartRun")
 
 	// Stop
-	_, err = s.StopRun(context.Background(), req)
+	err = s.stop()
 	require.NoError(t, err)
 
+	s.setState(duck.INITIALIZED) // The collector has finished draining.
+
 	// Second start
-	_, err = s.StartRun(context.Background(), req)
+	err = s.start(nil)
 	require.NoError(t, err)
 
 	secondCtx := s.ctx
@@ -620,42 +584,27 @@ func TestServer_DoubleCancellation(t *testing.T) {
 	s := createTestServer()
 
 	// Start a run
-	req := connect.NewRequest(&pb.DuckRequest{})
-	_, err := s.StartRun(context.Background(), req)
+	err := s.start(nil)
 	require.NoError(t, err)
-	require.Equal(t, duck.RUNNING, s.getState())
+	require.Equal(t, duck.STARTING, s.getState())
 
-	results := make(chan string, 2)
+	results := make(chan error, 2)
 
 	// Call StopRun twice rapidly
 	for i := 0; i < 2; i++ {
 		go func() {
-			req := connect.NewRequest(&pb.DuckRequest{})
-			resp, err := s.StopRun(context.Background(), req)
-			require.NoError(t, err)
-			results <- resp.Msg.Message
+			results <- s.stop()
 		}()
 	}
 
-	// Collect results - verify no panic
-	successCount := 0
-	errorCount := 0
 	for i := 0; i < 2; i++ {
 		select {
-		case result := <-results:
-			if result == "Stopped" {
-				successCount++
-			} else if result == "Can not stop before start" {
-				errorCount++
-			}
-		case <-time.After(1 * time.Second):
-			t.Fatal("Timeout in double cancellation test")
+		case err := <-results:
+			require.NoError(t, err)
+		case <-time.After(time.Second):
+			t.Fatal("Timed out waiting for stop")
 		}
 	}
-
-	// Exactly one should succeed, the other should fail
-	assert.Equal(t, 1, successCount, "Exactly one StopRun should succeed")
-	assert.Equal(t, 1, errorCount, "The other StopRun should fail")
 
 	// Final state should be STOPPING (gdcServer sets INITIALIZED asynchronously)
 	assert.Equal(t, duck.STOPPING, s.getState())
