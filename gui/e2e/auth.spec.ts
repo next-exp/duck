@@ -17,7 +17,7 @@ test('discovers authentication, rotates the session on reload and gates direct r
     expect(route.request().headers().authorization).toBe('Bearer access-' + refreshes)
     return route.fulfill({json:{}})
   })
-  await page.route('**/apiService.RunLifecycleV2/*', route => route.fulfill({json:{phase:'idle',revision:'server',actions:['start']}}))
+  await page.route('**/apiService.RunLifecycleV2/*', route => route.fulfill({json:{phase:'idle',revision:'server',actions:['start','restart']}}))
   await page.goto('/daq/')
   for (const [name, permissions] of Object.entries(roles)) {
     await page.getByLabel('Username',{exact:true}).fill(name)
@@ -25,6 +25,15 @@ test('discovers authentication, rotates the session on reload and gates direct r
     await page.getByRole('button',{name:'Sign in',exact:true}).click()
     await expect(page.getByRole('link',{name:'Data taking'})).toBeVisible()
     await expect(page.getByTestId('start-run-button')).toHaveCount(permissions.includes('run_control') ? 1 : 0)
+    const restart = page.getByTestId('restart-services-button')
+    await expect(restart).toHaveCount(permissions.includes('run_control') ? 1 : 0)
+    if (permissions.includes('run_control')) {
+      await page.locator('#lock-controls').check()
+      await restart.click()
+      const dialog = page.getByRole('dialog', {name:'Restart acquisition services?'})
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole('button', {name:'Cancel'}).click()
+    }
     await expect(page.getByRole('link',{name:'Configuration',exact:true})).toHaveCount(permissions.includes('configuration') ? 1 : 0)
     await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(permissions.includes('user_admin') ? 1 : 0)
     if (name==='reader') {
