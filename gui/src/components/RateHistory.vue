@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMessagesStore } from '@/stores/messages'
 import { useRateHistory } from '@/composables/useRateHistory'
+import LocalDateTimeInput from './LocalDateTimeInput.vue'
 const RateHistoryChart = defineAsyncComponent(() => import('./RateHistoryChart.vue'))
 
 const messagesStore = useMessagesStore()
@@ -11,13 +12,13 @@ const history = useRateHistory(runNumber, computed(() => status.value === 'RUNNI
 const { selectedRun, mode, window, response, domain, loading, error, updatedAt, followLive, canGoBack } = history
 // A run may be started from another browser; refresh its number on RUNNING.
 watch(status, state => { if (state === 'RUNNING' && followLive.value) void messagesStore.getRunNumber() })
-const fromInput = ref(''), toInput = ref('')
+const from = ref<number | null>(null), to = ref<number | null>(null)
 watch(window, bounds => {
-  fromInput.value = bounds ? new Date(bounds.from).toISOString().slice(0, 19) : ''
-  toInput.value = bounds ? new Date(bounds.to).toISOString().slice(0, 19) : ''
+  from.value = bounds?.from ?? null
+  to.value = bounds?.to ?? null
 })
-const manualBounds = computed(() => ({ from: Date.parse(fromInput.value + 'Z'), to: Date.parse(toInput.value + 'Z') }))
-const validBounds = computed(() => Number.isFinite(manualBounds.value.from) && Number.isFinite(manualBounds.value.to) && manualBounds.value.from < manualBounds.value.to)
+const manualBounds = computed(() => from.value !== null && to.value !== null && from.value < to.value
+  ? { from: from.value, to: to.value } : null)
 const incompleteBins = computed(() => response.value?.bins.filter(bin => !bin.complete).length ?? 0)
 </script>
 
@@ -39,10 +40,10 @@ const incompleteBins = computed(() => response.value?.bins.filter(bin => !bin.co
         <template v-if="response?.binWidthSeconds"> · {{ response.binWidthSeconds }} s bins</template>
       </span>
     </div>
-    <form v-if="mode === 'manual'" class="flex flex-wrap items-end gap-3 my-3" @submit.prevent="history.zoom(manualBounds)">
-      <label class="text-sm">From (UTC)<input v-model="fromInput" class="input input-bordered input-sm block" type="datetime-local" step="1" /></label>
-      <label class="text-sm">To (UTC)<input v-model="toInput" class="input input-bordered input-sm block" type="datetime-local" step="1" /></label>
-      <button class="btn btn-sm" :disabled="!validBounds">Apply window</button>
+    <form v-if="mode === 'manual'" class="flex flex-wrap items-end gap-3 my-3" @submit.prevent="manualBounds && history.zoom(manualBounds)">
+      <LocalDateTimeInput v-model="from" label="From" />
+      <LocalDateTimeInput v-model="to" label="To" />
+      <button class="btn btn-sm" :disabled="!manualBounds">Apply window</button>
     </form>
     <p v-if="error" class="text-red-700 mt-3" role="alert">{{ error }} <span v-if="response">Showing the last successful result.</span></p>
     <template v-if="domain && response?.bins.length">

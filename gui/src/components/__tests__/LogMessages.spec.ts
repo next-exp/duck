@@ -128,7 +128,11 @@ describe('LogMessages Component', () => {
       await wrapper.vm.$nextTick()
 
       const messageParagraphs = wrapper.findAll('.bg-gray-200')[0].findAll('p')
-      expect(messageParagraphs[0].text()).toMatch(/\d{2}\/\d{2}\/\d{2} - \d{2}:\d{2}:\d{2}\.\d{3}/)
+      const expected = new Date(mockMessage.timestamp).toLocaleString(undefined, {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
+      })
+      expect(messageParagraphs[0].text()).toContain(expected)
     })
 
     it('should include message type in display', async () => {

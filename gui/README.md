@@ -494,8 +494,9 @@ The existing `VITE_API_SERVER` setting is used for history requests.
 - **Select range** lets you drag across the plot. **Back** restores the previous
   view, including after detailed data has loaded. Zoom history is managed by the
   query state, independently of chart updates.
-- Manual mode also provides keyboard-accessible From/To inputs in UTC. **Auto**
-  restores the full-run view; **Refresh** reloads the selected window.
+- The plot, tooltips, slider and manual From/To fields use the browser’s local
+  time zone. If clocks turn back, select the first or second occurrence of a
+  repeated time. **Auto** restores the full-run view. **Refresh** reloads the selected window.
 - The plot follows the current acquisition automatically; historical run selection
   is not exposed. After Stop, the previous run remains visible;
   polling allows final collector writes to arrive before ending once a stopped
@@ -516,7 +517,7 @@ Run `npm run type-check`, `npm run test:unit -- --run`, and
 `npm run test:history:e2e`. The browser test mocks HTTP API responses, so it does
 not require a detector or database. If Chromium is installed at a custom path,
 set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when running the browser test. It verifies
-actual zoom gestures, detailed time-window requests, Auto mode, UTC window
+actual zoom gestures, detailed time-window requests, Auto mode, local window
 inputs, current-run display and mobile layout.
 
 For short local demonstrations, build with `VITE_RATE_HISTORY_MAX_POINTS=30`
