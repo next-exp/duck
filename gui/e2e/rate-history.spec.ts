@@ -16,8 +16,8 @@ async function openHistory(page: Page, {fleetSize = () => 1, origin = Date.parse
     const method = route.request().url().split('/').pop()
     let body: any = {}
     if (method === 'GetRunNumber') body = { runNumber: 123 }
-    else if (method === 'GetGDCs') body = { gdcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `gdc${i + 1}`, enabled: true })) }
-    else if (method === 'GetLDCs') body = { ldcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `ldc${i + 1}`, enabled: true })) }
+    else if (method === 'GetGDCs') body = { gdcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `gdc${i + 1}next`, enabled: true })) }
+    else if (method === 'GetLDCs') body = { ldcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `ldc${i + 1}next`, enabled: true })) }
     else if (method === 'GetToken') body = { token: '' }
     else if (method === 'CheckDisabled') body = { warnings: {} }
     else if (method === 'GetRateHistory') {
@@ -33,7 +33,7 @@ async function openHistory(page: Page, {fleetSize = () => 1, origin = Date.parse
           const complete = i !== 3
           bins.push({ start: new Date(start).toISOString(), end: new Date(Math.min(to, start + width * 1000)).toISOString(), ...(complete ? { triggerRateHz: i === 2 ? 0 : 120 + 20 * Math.sin(i / 10), byteRate: 50000 } : {}), complete, coverage: complete ? 1 : 0.5 })
         }
-        body = { run: 123, hasData: true, from: new Date(from).toISOString(), to: new Date(to).toISOString(), latestSample: new Date(end).toISOString(), runStart: new Date(origin).toISOString(), binWidthSeconds: width, gdcs: ['gdc1', 'gdc2'], coverageBasis: 'observed_run_history', bins }
+        body = { run: 123, hasData: true, from: new Date(from).toISOString(), to: new Date(to).toISOString(), latestSample: new Date(end).toISOString(), runStart: new Date(origin).toISOString(), binWidthSeconds: width, gdcs: ['gdc1next', 'gdc2next'], coverageBasis: 'observed_run_history', bins }
       }
     }
     await route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } })
@@ -161,7 +161,7 @@ test('rate history fits mobile and desktop layouts as the worker fleet changes',
   fleetSize = 2
   await page.reload()
   await expect(panel.locator('canvas')).toBeVisible()
-  await expect(page.getByRole('cell', {name: 'GDC gdc2', exact: true})).toBeVisible()
+  await expect(page.getByRole('cell', {name: 'GDC gdc2next', exact: true})).toBeVisible()
   const hdStatistics = await page.getByTestId('run-statistics-container').boundingBox()
   const hdHistory = await panel.boundingBox()
   expect(hdStatistics!.x + hdStatistics!.width).toBeLessThan(hdHistory!.x)
@@ -169,9 +169,23 @@ test('rate history fits mobile and desktop layouts as the worker fleet changes',
   fleetSize = 7
   await page.reload()
   await expect(panel.locator('canvas')).toBeVisible()
-  await expect(page.getByRole('cell', {name: 'GDC gdc7', exact: true})).toBeVisible()
+  await expect(page.getByRole('cell', {name: 'GDC gdc7next', exact: true})).toBeVisible()
   const largeStatistics = await page.getByTestId('run-statistics-container').boundingBox()
   const largeHistory = await panel.boundingBox()
   expect(largeHistory!.y).toBeGreaterThanOrEqual(largeStatistics!.y + largeStatistics!.height)
+
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const table = page.getByTestId('statistics-table-desktop')
+  const headers = table.locator('thead th')
+  await expect(headers).toHaveCount(15)
+  await expect(headers.last()).toHaveText('LDC ldc7next')
+  await expect(headers.last()).toBeInViewport({ ratio: 1 })
+  const label = table.getByRole('cell', { name: 'Current trigger rate', exact: true })
+  const labelLines = await label.evaluate(cell => {
+    const range = document.createRange()
+    range.selectNodeContents(cell)
+    return range.getClientRects().length
+  })
+  expect(labelLines).toBe(1)
   expect(errors).toEqual([])
 })
