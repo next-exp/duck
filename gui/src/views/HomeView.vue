@@ -35,9 +35,10 @@ const compactOverview = computed(() => {
 </template>
 
 <style scoped>
-.run-overview { display: grid; gap: 16px; max-width: 1536px; margin: 16px auto; padding: 0 16px; }
+.run-overview { display: grid; gap: 16px; width: calc(100% - 32px); margin: 16px auto; }
+.run-overview--compact, .run-overview :deep(.rate-history) { max-width: 1504px; }
 .statistics-pane { min-width: 0; overflow-x: auto; }
-.run-overview :deep(.rate-history) { min-width: 0; width: 100%; max-width: none; margin: 0; }
+.run-overview :deep(.rate-history) { min-width: 0; width: 100%; margin: 0 auto; }
 @media (min-width: 1200px) {
   .run-overview--compact { grid-template-columns: max-content minmax(0, 1fr); align-items: start; }
   .run-overview--compact :deep(.rate-chart) { height: 300px; }
