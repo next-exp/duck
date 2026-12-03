@@ -4,9 +4,11 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { RunLifecycleV2 } from "@/gen/lifecycle_connect";
 import { DuckAPI } from "@/gen/api_connect";
 
+import { baseUrl, authorize } from "./session";
+
 // Create the transport
 const transport = createConnectTransport({
-  baseUrl: import.meta.env.VITE_API_SERVER || "http://localhost:1323/daq",
+  baseUrl, interceptors: [authorize],
 });
 
 // Create the ConnectRPC client

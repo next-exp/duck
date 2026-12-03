@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useMessagesStore } from '@/stores/messages'
 import AlertError from './AlertError.vue'
 
+withDefaults(defineProps<{canControl?: boolean}>(), {canControl: true})
 const { runControlState: snapshot } = storeToRefs(useMessagesStore())
 const errorMsg = ref('')
 const connectionError = ref('')
@@ -122,7 +123,7 @@ onUnmounted(() => {
 
     <div class="flex">
       <h2 id="run-control-heading" class="text-xl font-bold">Run control</h2>
-      <div class="form-control mx-2">
+      <div v-if="canControl" class="form-control mx-2">
         <label class="label flex gap-2" for="lock-controls">
           <input type="checkbox" v-model="enabledControlButtons" id="lock-controls" class="toggle toggle-md" />
           <span v-if="enabledControlButtons" class="label-text">Disable control</span>
@@ -132,7 +133,7 @@ onUnmounted(() => {
     </div>
 
     <AlertError v-if="connectionError" :text="`Run control unavailable: ${connectionError}`" />
-    <div class="flex flex-col md:flex-row gap-2">
+    <div v-if="canControl" class="flex flex-col md:flex-row gap-2">
       <button data-testid="start-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('start')" @click="act('start')" class="btn btn-success">Start run</button>
       <button data-testid="stop-run-button" :disabled="!enabledControlButtons || busy || !snapshot?.actions.includes('stop')" @click="act('stop')" class="btn btn-error">Stop run</button>
       <button v-if="snapshot?.actions.includes('abort')" data-testid="abort-run-button" :disabled="!enabledControlButtons || busy" @click="act('abort')" class="btn">Abort preparation</button>
@@ -140,7 +141,7 @@ onUnmounted(() => {
         <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy || !canRestart" @click="openRestartDialog" class="btn bg-amber-500 border-amber-600">Restart services</button>
       </span>
     </div>
-    <dialog ref="restartDialog" class="modal" aria-labelledby="restart-title" aria-describedby="restart-description" @close="restartSelection = undefined">
+    <dialog v-if="canControl" ref="restartDialog" class="modal" aria-labelledby="restart-title" aria-describedby="restart-description" @close="restartSelection = undefined">
       <div class="modal-box">
         <h3 id="restart-title" class="text-xl font-bold">Restart acquisition services?</h3>
         <p id="restart-description" class="py-3">

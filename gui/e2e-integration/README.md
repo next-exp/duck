@@ -65,6 +65,16 @@ docker compose -f docker-compose.playwright.yml --profile integration run --rm p
 | `E2E_API_URL` | `http://localhost:1323/daq` | Backend API URL |
 | `E2E_WS_URL` | `ws://localhost:8000` | WebSocket server URL |
 
+### Authenticated telemetry renewal
+
+Set `DUCK_AUTH_E2E_URL` to the data-taking page of an authenticated test installation (including `/daq/`) and supply a read-only test account in `DUCK_AUTH_E2E_USERNAME` and `DUCK_AUTH_E2E_PASSWORD`. Run the Chromium check from `gui/`.
+
+```sh
+npx playwright test --config playwright.integration.config.ts centrifugo-refresh.spec.ts
+```
+
+The check takes about six minutes. Two browsers use the production five-minute token lifetime and a real broker. One retries a single failed issuance on its current connection. The other experiences an issuance outage through expiry, then gets a fresh token and resubscribes. The test only reads DAQ state.
+
 ## Test Structure
 
 ```

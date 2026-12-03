@@ -5,8 +5,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -29,7 +32,7 @@ var configFilename string
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms")
+		w.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Accept, Authorization, Connect-Protocol-Version, Connect-Timeout-Ms")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Expose-Headers", "Connect-Protocol-Version, Connect-Timeout-Ms")
 
@@ -46,7 +49,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 // loggingMiddleware logs HTTP requests
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("method=%s, uri=%s, remote_ip=%s", r.Method, r.RequestURI, r.RemoteAddr)
+		log.Printf("method=%s, uri=%s, remote_ip=%s", r.Method, r.URL.Path, r.RemoteAddr)
 		next.ServeHTTP(w, r)
 	})
 }
@@ -68,6 +71,7 @@ func main() {
 	printMessages := flag.Bool("messages", false, "Print to stdout Centrifuge messages")
 	debug := flag.Bool("debug", false, "Change port to 1324 instead of 1323")
 	portFlag := flag.Int("port", 0, "Port to listen on (default: 1323, or 1324 if debug)")
+	bootstrap := flag.String("bootstrap-admin", "", "Create the first administrator and exit (read password from standard input)")
 	flag.Parse()
 	sentryEnabled := initializeSentry()
 	if sentryEnabled {
@@ -88,14 +92,35 @@ func main() {
 		panic(err)
 	}
 
+	auth := newAuthServer(db, configuration.AuthEnabled)
+	if *bootstrap != "" {
+		// Allow CRLF and read one extra byte so oversized input fails validation.
+		password, err := io.ReadAll(io.LimitReader(os.Stdin, maxPasswordBytes+3))
+		if err != nil {
+			log.Fatal("Cannot read bootstrap password")
+		}
+		if err := auth.bootstrap(context.Background(), *bootstrap, strings.TrimSuffix(strings.TrimSuffix(string(password), "\n"), "\r")); err != nil {
+			log.Fatal(err)
+		}
+		log.Print("Created initial DUCK administrator")
+		return
+	}
+	if auth.enabled {
+		if err := auth.checkInstallation(context.Background()); err != nil {
+			log.Fatal(err)
+		}
+	}
 	userCentrifugal := "api"
 
-	var expiration int64 = 0
-	user := "js"
-	centrifugalToken := duck.ConnToken(user, expiration, configuration.Centrifugal.Token)
+	var centrifugalToken string
+	if !auth.enabled {
+		centrifugalToken = duck.ConnToken("js", 0, configuration.Centrifugal.Token)
+	}
 
 	apiServer := NewDuckAPIServer(db, configFilename, centrifugalToken, *debug)
 
+	apiServer.authEnabled = auth.enabled
+	apiServer.messageSigningKey = configuration.Centrifugal.Token
 	fn := func(message *duck.Message) {
 		if message.Type == duck.MessageMetric {
 			return
@@ -137,7 +162,7 @@ func main() {
 	logger = duck.NewDuckLogger("api", sub, configuration.LogLevel)
 	path, handler := pbconnect.NewDuckAPIHandler(
 		apiServer,
-		connect.WithInterceptors(sentryConnectInterceptor()),
+		connect.WithInterceptors(sentryConnectInterceptor(), auth.interceptor()),
 	)
 
 	// Create HTTP mux and mount ConnectRPC handler
@@ -147,8 +172,10 @@ func main() {
 	// Use StripPrefix to remove /daq before passing to the ConnectRPC handler
 	pathPrefix := "/daq"
 	mux.Handle(pathPrefix+path, http.StripPrefix(pathPrefix, handler))
-	lifecyclePath, lifecycleHandler := pbconnect.NewRunLifecycleV2Handler(apiServer, connect.WithInterceptors(sentryConnectInterceptor()))
+	lifecyclePath, lifecycleHandler := pbconnect.NewRunLifecycleV2Handler(apiServer, connect.WithInterceptors(sentryConnectInterceptor(), auth.interceptor()))
 	mux.Handle(pathPrefix+lifecyclePath, http.StripPrefix(pathPrefix, lifecycleHandler))
+	authPath, authHandler := pbconnect.NewAuthHandler(auth, connect.WithInterceptors(sentryConnectInterceptor(), auth.interceptor()))
+	mux.Handle(pathPrefix+authPath, http.StripPrefix(pathPrefix, authHandler))
 	go apiServer.driveLifecycle(context.Background())
 
 	// Add health check endpoint for Docker healthchecks (with prefix)
@@ -165,7 +192,7 @@ func main() {
 	metricsRegistry := prometheus.NewRegistry()
 	metrics := newAPIMetrics(apiServer.queries, apiServer)
 	metricsRegistry.MustRegister(metrics)
-	mux.Handle("/metrics", promhttp.HandlerFor(metricsRegistry, promhttp.HandlerOpts{}))
+	mux.Handle("/metrics", auth.metrics(promhttp.HandlerFor(metricsRegistry, promhttp.HandlerOpts{})))
 
 	// Apply middleware
 	handlerWithMiddleware := loggingMiddleware(corsMiddleware(mux))

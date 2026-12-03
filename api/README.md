@@ -1,5 +1,7 @@
 # API Server
 
+See [API authentication](AUTHENTICATION.md) for role assignments, browser sessions and service tokens.
+
 Central HTTP/ConnectRPC server that provides the web API for controlling the NEXT-100 data 
 acquisition system. Acts as the main control plane for managing runs, GDCs, LDCs, equipment, 
 and system configuration.

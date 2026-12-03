@@ -20,6 +20,7 @@ const mockLifecycle = {
 }
 export { mockLifecycle }
 const mockDuckApiClient = {
+  getToken: vi.fn(() => Promise.resolve({ token: "mock-token" })),
   getDecoderConfiguration: vi.fn(() => Promise.resolve({ configuration: {} })),
   getLDCs: vi.fn(() => Promise.resolve({ ldcs: [] })),
   getGDCs: vi.fn(() => Promise.resolve({ gdcs: [] })),

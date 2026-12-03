@@ -7,6 +7,7 @@ test('rate history renders, zooms with a detailed request, restores Auto and sho
   page.on('pageerror', error => errors.push(error.message))
   const origin = Date.parse('2026-11-04T12:00:00Z')
   const end = origin + 3600000
+  await page.route('**/apiService.Auth/GetAuthStatus', route => route.fulfill({ json: {enabled:false} }))
   await page.route('**/apiService.DuckAPI/*', async route => {
     const method = route.request().url().split('/').pop()
     let body: any = {}

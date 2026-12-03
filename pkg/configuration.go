@@ -40,6 +40,7 @@ func (d defaultSleeper) Sleep(duration time.Duration) {
 }
 
 type ConfigurationFile struct {
+	AuthEnabled bool                     `yaml:"auth_enabled"`
 	Database    DatabaseConfiguration    `yaml:"database"`
 	Centrifugal CentrifugalConfiguration `yaml:"centrifugal"`
 	LogLevel    slog.Level               `yaml:"log_level"`

@@ -406,3 +406,7 @@ mysql -u duck -p duck < backup_20250306.sql
 - `pkg/database/` - Generated Go code
 - `api/` - Uses generated queries
 - Configuration loading in `pkg/configuration.go`
+
+## API credentials
+
+The `authUsers`, `authSessions` and `authServiceTokens` tables hold accounts, rotating session digests and revocable service-token digests. See [API authentication](../api/AUTHENTICATION.md) for migration and bootstrap instructions.

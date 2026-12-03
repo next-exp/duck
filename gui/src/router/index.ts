@@ -7,7 +7,8 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/detector', name: 'detector', component: DetectorView },
+    { path: '/detector', name: 'detector', component: DetectorView, meta:{role:'configuration'} },
+    { path:'/users', name:'users', component:() => import('../views/UserAdminView.vue'), meta:{role:'user_admin'} },
     ...(import.meta.env.VITE_ENABLE_TEST_DEVICES === 'true'
       ? [{ path: '/test-devices', name: 'test-devices', component: TestDevicesView }]
       : []),

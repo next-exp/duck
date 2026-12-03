@@ -35,7 +35,7 @@ func TestCorsMiddleware(t *testing.T) {
 
 		// Check headers
 		assert.Equal(t, "*", resp.Header.Get("Access-Control-Allow-Origin"))
-		assert.Equal(t, "Origin, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Allow-Headers"))
+		assert.Equal(t, "Origin, Content-Type, Accept, Authorization, Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Allow-Headers"))
 		assert.Equal(t, "GET, POST, PUT, DELETE, OPTIONS", resp.Header.Get("Access-Control-Allow-Methods"))
 		assert.Equal(t, "Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Expose-Headers"))
 	})
@@ -51,7 +51,7 @@ func TestCorsMiddleware(t *testing.T) {
 
 		// Check headers
 		assert.Equal(t, "*", resp.Header.Get("Access-Control-Allow-Origin"))
-		assert.Equal(t, "Origin, Content-Type, Accept, Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Allow-Headers"))
+		assert.Equal(t, "Origin, Content-Type, Accept, Authorization, Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Allow-Headers"))
 		assert.Equal(t, "GET, POST, PUT, DELETE, OPTIONS", resp.Header.Get("Access-Control-Allow-Methods"))
 		assert.Equal(t, "Connect-Protocol-Version, Connect-Timeout-Ms", resp.Header.Get("Access-Control-Expose-Headers"))
 
