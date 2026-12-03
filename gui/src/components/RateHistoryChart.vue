@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import dayjs from 'dayjs'
+import { formatLocalTimestamp } from '@/localTime'
 import { use } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, DataZoomComponent, BrushComponent, AriaComponent } from 'echarts/components'
@@ -19,7 +19,6 @@ const chartWidth = ref(1000)
 const chart = ref<InstanceType<typeof VChart>>()
 let observer: ResizeObserver | undefined
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const formatTime = (value: number) => dayjs(value).format('YYYY-MM-DD HH:mm:ss.SSS Z')
 const option = computed<EChartsOption>(() => {
   const data: [number, number | null][] = []
   for (const bin of props.bins) {
@@ -43,13 +42,13 @@ const option = computed<EChartsOption>(() => {
         const at = Number(entry?.axisValue)
         const bin = props.bins.find(bin => at >= (timestampMillis(bin.start) ?? Infinity) && at < (timestampMillis(bin.end) ?? -Infinity))
         if (!bin) return ''
-        return `${formatTime(timestampMillis(bin.start)!)}\nto ${formatTime(timestampMillis(bin.end)!)}\n${bin.triggerRateHz === undefined ? 'Rate unavailable' : `${bin.triggerRateHz.toFixed(2)} Hz`}\nCoverage: ${(bin.coverage * 100).toFixed(1)}%`
+        return `${formatLocalTimestamp(timestampMillis(bin.start)!)}\nto ${formatLocalTimestamp(timestampMillis(bin.end)!)}\n${bin.triggerRateHz === undefined ? 'Rate unavailable' : `${bin.triggerRateHz.toFixed(2)} Hz`}\nCoverage: ${(bin.coverage * 100).toFixed(1)}%`
       },
     },
     brush: { toolbox: [], xAxisIndex: 0, brushType: false, brushMode: 'single', outOfBrush: { colorAlpha: 1 } },
     dataZoom: [
       { type: 'inside', xAxisIndex: 0, filterMode: 'none', startValue: bounds.from, endValue: bounds.to, zoomOnMouseWheel: 'ctrl', throttle: 100 },
-      { type: 'slider', xAxisIndex: 0, filterMode: 'none', startValue: bounds.from, endValue: bounds.to, showDataShadow: false, bottom: 15, height: 22, throttle: 100 },
+      { type: 'slider', xAxisIndex: 0, filterMode: 'none', startValue: bounds.from, endValue: bounds.to, labelFormatter: formatLocalTimestamp, showDataShadow: false, bottom: 15, height: 22, throttle: 100 },
     ],
     series: [{ id: 'trigger-rate', name: 'Trigger rate', type: 'line', showSymbol: false, connectNulls: false, smooth: false, data, lineStyle: { width: 1.5, color: '#2563eb' }, itemStyle: { color: '#2563eb' } }],
   }

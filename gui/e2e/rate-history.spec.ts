@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 
-test.use({ timezoneId: 'Europe/Madrid' })
+test.use({ timezoneId: 'Europe/Madrid', locale: 'es-ES' })
 
-const origin = Date.parse('2026-11-04T12:00:00Z')
-const end = origin + 3_600_000
+const hour = 3_600_000
 
-async function openHistory(page: Page, fleetSize = () => 1) {
+async function openHistory(page: Page, {fleetSize = () => 1, origin = Date.parse('2026-11-04T12:00:00Z')} = {}) {
+  const end = origin + hour
   const requests: Record<string, any>[] = []
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -64,7 +64,7 @@ test('draws the time axis and tooltip in the browser time zone', async ({ page }
     'Europe/Madrid', expect.stringMatching(/^13:[1-5]\d$/),
   ]))
   await panel.getByTestId('rate-history-canvas').hover()
-  await expect.poll(() => [...labels]).toContainEqual(expect.stringMatching(/2026-11-04 13:[\d:.]+ \+01:00/))
+  await expect.poll(() => [...labels]).toContainEqual(expect.stringMatching(/04\/11\/2026.*13:\d\d:\d\d[.,]\d{3}/))
 })
 
 test('rate history loads detailed windows and restores Auto for the current run', async ({ page }) => {
@@ -95,9 +95,10 @@ test('rate history loads detailed windows and restores Auto for the current run'
   await page.mouse.wheel(0, -400)
   await page.keyboard.up('Control')
   await expect(panel.getByRole('button', { name: 'Manual', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => requests.slice(beforeZoom).some(request => request.from && request.to && Date.parse(request.to) - Date.parse(request.from) < end - origin)).toBe(true)
-  await panel.getByLabel('From (UTC)').fill('2026-11-04T12:15')
-  await panel.getByLabel('To (UTC)').fill('2026-11-04T12:30')
+  await expect.poll(() => requests.slice(beforeZoom).some(request => request.from && request.to && Date.parse(request.to) - Date.parse(request.from) < hour)).toBe(true)
+  await expect(panel.getByLabel('From', {exact: true})).toHaveValue(/^2026-11-04T13:/)
+  await panel.getByLabel('From', {exact: true}).fill('2026-11-04T13:15')
+  await panel.getByLabel('To', {exact: true}).fill('2026-11-04T13:30')
   await panel.getByRole('button', { name: 'Apply window', exact: true }).click()
   await expect.poll(() => requests.some(request => request.from === '2026-11-04T12:15:00Z' && request.to === '2026-11-04T12:30:00Z')).toBe(true)
   await panel.getByRole('button', { name: 'Auto', exact: true }).click()
@@ -107,9 +108,39 @@ test('rate history loads detailed windows and restores Auto for the current run'
   expect(errors).toEqual([])
 })
 
+test('preserves both occurrences of a repeated local time when applying a range', async ({page}) => {
+  const first = '2026-10-25T00:15:12.123Z', second = '2026-10-25T01:15:12.123Z'
+  const {panel, requests} = await openHistory(page, {origin: Date.parse(first)})
+  await panel.getByRole('button', {name: 'Manual', exact: true}).click()
+  await expect(panel.getByLabel('From', {exact: true})).toHaveValue('2026-10-25T02:15:12.123')
+  await expect(panel.getByLabel('To', {exact: true})).toHaveValue('2026-10-25T02:15:12.123')
+  await expect(panel.getByLabel('From occurrence')).toHaveValue(String(Date.parse(first)))
+  await expect(panel.getByLabel('To occurrence')).toHaveValue(String(Date.parse(second)))
+  await panel.getByRole('button', {name: 'Apply window'}).click()
+  await expect.poll(() => requests.some(r => r.from === first && r.to === second)).toBe(true)
+  await panel.getByLabel('From', {exact: true}).fill('2026-10-25T02:10')
+  await panel.getByLabel('From occurrence').selectOption({label: 'Second occurrence'})
+  await panel.getByRole('button', {name: 'Apply window'}).click()
+  await expect.poll(() => requests.some(r => r.from === '2026-10-25T01:10:00Z' && r.to === second)).toBe(true)
+})
+
+test('rejects a skipped local time and accepts the first hour after the clock change', async ({page}) => {
+  const {panel, requests} = await openHistory(page, {origin: Date.parse('2026-03-29T00:45:00Z')})
+  await panel.getByRole('button', {name: 'Manual', exact: true}).click()
+  const from = panel.getByLabel('From', {exact: true})
+  await expect(from).toHaveValue(/^2026-03-29T01:45/)
+  await expect(panel.getByLabel('To', {exact: true})).toHaveValue(/^2026-03-29T03:45/)
+  await from.fill('2026-03-29T02:30')
+  await expect(panel.getByRole('alert')).toContainText('This time does not exist')
+  await expect(panel.getByRole('button', {name: 'Apply window'})).toBeDisabled()
+  await from.fill('2026-03-29T03:15')
+  await panel.getByRole('button', {name: 'Apply window'}).click()
+  await expect.poll(() => requests.some(r => r.from === '2026-03-29T01:15:00Z' && r.to === '2026-03-29T01:45:00Z')).toBe(true)
+})
+
 test('rate history fits mobile and desktop layouts as the worker fleet changes', async ({ page }) => {
   let fleetSize = 1
-  const {panel, errors} = await openHistory(page, () => fleetSize)
+  const {panel, errors} = await openHistory(page, {fleetSize: () => fleetSize})
   const statisticsBox = await page.getByTestId('run-statistics-container').boundingBox()
   const historyBox = await panel.boundingBox()
   expect(statisticsBox!.x + statisticsBox!.width).toBeLessThan(historyBox!.x)
