@@ -89,7 +89,9 @@ onMounted(() => perform(async () => {}))
       <label class="form-control">Username<input class="input input-bordered" v-model="username" required maxlength="64" :disabled="!!selected" /></label>
       <label><input class="checkbox align-middle" v-model="service" type="checkbox" :disabled="!!selected" /> Service account</label>
       <label v-if="!service" class="form-control">{{ selected ? 'New password (leave blank to keep)' : 'Password' }}
-        <input v-model="password" class="input input-bordered" type="password" autocomplete="new-password" minlength="12" :required="!selected" /></label>
+        <input v-model="password" class="input input-bordered" type="password" autocomplete="new-password"
+          pattern="[\s\S]{6,63}" aria-describedby="password-length" :required="!selected" /></label>
+      <small v-if="!service" id="password-length">Use 6 to 63 characters.</small>
       <fieldset class="flex flex-col gap-2"><legend class="font-bold">Roles</legend>
         <label><input class="checkbox align-middle" type="checkbox" checked disabled /> Read only</label>
         <label v-for="choice in choices.filter(c => !service || c.id !== 'user_admin')" :key="choice.id">

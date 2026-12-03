@@ -23,7 +23,7 @@ The API configuration setting `auth_enabled` defaults to `false`. In that mode t
 | `configuration` | Manage GDCs, LDCs, equipment, decoder and TOPI settings, including reads involving credentials. |
 | `user_admin` | Create, edit, disable and delete accounts, reset passwords, issue and revoke service credentials. |
 
-Assign the three additional roles independently. The bootstrap administrator initially has all four. An enabled interactive user administrator must always remain. Passwords are hashed with bcrypt. Password resets and account disabling revoke existing credentials. Changes to an account’s roles take effect on the next API call. To edit or delete an account, send the revision returned by `ListUsers` or the last successful `SaveUser`. A stale revision yields `aborted`. The Users page reloads the committed permissions for review.
+Assign the three additional roles independently. The bootstrap administrator initially has all four. An enabled interactive user administrator must always remain. New passwords must be 6 to 63 Unicode characters long and are hashed with bcrypt. Existing passwords continue to work. Password resets and account disabling revoke existing credentials. Changes to an account’s roles take effect on the next API call. To edit or delete an account, send the revision returned by `ListUsers` or the last successful `SaveUser`. A stale revision yields `aborted`. The Users page reloads the committed permissions for review.
 
 ## Browser sessions
 

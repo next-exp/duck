@@ -51,6 +51,7 @@ async function signIn(page: Page, name: string) {
   await page.getByLabel('Username', {exact: true}).fill(name)
   await page.getByLabel('Password', {exact: true}).fill('test-password')
   await page.getByRole('button', {name: 'Sign in', exact: true}).click()
+  await expect(page).toHaveURL('/daq/')
   await expect(page.getByRole('button', {name: 'Sign out (' + name + ')'})).toBeVisible()
 }
 
@@ -115,8 +116,8 @@ test('sign-out clears the tab during refresh and reports an unreachable logout s
     return route.fulfill({json: user})
   })
   await page.goto('/daq/users')
-  await signIn(page, 'reader')
   const refresh = page.waitForRequest('**/apiService.Auth/Refresh')
+  await signIn(page, 'reader')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await refresh
   await page.getByRole('button', {name: 'Sign out (reader)'}).click()
@@ -152,6 +153,7 @@ test('a stale account form reloads the committed permissions before another save
   })
   await page.goto('/daq/users')
   await signIn(page, 'admin')
+  await page.getByRole('link', {name: 'Users', exact: true}).click()
   await page.getByLabel('Account', {exact: true}).selectOption('operator')
   const role = page.getByLabel('Start and stop runs')
   await expect(role).toBeChecked()

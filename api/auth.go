@@ -198,7 +198,7 @@ func (a *authServer) Login(ctx context.Context, req *connect.Request[pb.LoginReq
 		return nil, authError(connect.CodeResourceExhausted, "Login is busy. Try again shortly")
 	}
 	in := req.Msg
-	if !usernamePattern.MatchString(in.Username) || len(in.Password) > 72 {
+	if !usernamePattern.MatchString(in.Username) || len(in.Password) > maxPasswordBytes {
 		return nil, invalidCredentials()
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -222,7 +222,7 @@ func (a *authServer) Login(ctx context.Context, req *connect.Request[pb.LoginReq
 	if !hasPassword {
 		hash = dummyPasswordHash
 	}
-	if bcrypt.CompareHashAndPassword(hash, []byte(in.Password)) != nil || !hasPassword || disabled || service || err != nil {
+	if !passwordMatches(hash, in.Password) || !hasPassword || disabled || service || err != nil {
 		if err == nil && !service && !disabled {
 			if _, err = tx.ExecContext(ctx, "UPDATE authUsers SET login_after=IF(failed_attempts>=4,?,0),failed_attempts=LEAST(failed_attempts+1,5) WHERE username=?", now+60, in.Username); err != nil {
 				return nil, err

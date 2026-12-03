@@ -14,9 +14,33 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	api "github.com/jmbenlloch/next_duck/rpc/api/apiconnect"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
+
+func TestPasswordLength(t *testing.T) {
+	for _, invalid := range []string{"", "12345", strings.Repeat("🔑", 5), strings.Repeat("a", 64), strings.Repeat("🔑", 64)} {
+		_, err := passwordHash(invalid)
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+	for _, valid := range []string{"123456", strings.Repeat("a", 63), strings.Repeat("🔑", 63)} {
+		hash, err := passwordHash(valid)
+		require.NoError(t, err)
+		require.True(t, passwordMatches(hash, valid))
+		changed := []rune(valid)
+		changed[len(changed)-1] = 'x'
+		require.False(t, passwordMatches(hash, string(changed)))
+	}
+}
+
+func TestExistingPasswordStillWorks(t *testing.T) {
+	password := strings.Repeat("a", 72)
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	require.NoError(t, err)
+	require.True(t, passwordMatches(hash, password))
+	require.False(t, passwordMatches(hash, password+"b"))
+}
 
 func TestEveryDUCKProcedureHasAnExplicitRole(t *testing.T) {
 	for _, file := range []protoreflect.FileDescriptor{pb.File_api_proto, pb.File_lifecycle_proto, pb.File_auth_proto} {

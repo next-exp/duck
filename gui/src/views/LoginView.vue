@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ConnectError } from '@connectrpc/connect'
 import { login } from '@/api/session'
 
+const router = useRouter()
 const username = ref(''), password = ref(''), error = ref(''), busy = ref(false)
 async function submit() {
   busy.value = true
   error.value = ''
-  try { await login(username.value, password.value) }
+  try {
+    await login(username.value, password.value)
+    await router.replace({ name: 'home' })
+  }
   catch (e) { error.value = ConnectError.from(e).rawMessage }
   finally { password.value = ''; busy.value = false }
 }

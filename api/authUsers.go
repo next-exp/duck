@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"regexp"
 	"strings"
@@ -18,11 +21,40 @@ import (
 
 var usernamePattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
+const (
+	maxPasswordCharacters = 63
+	maxPasswordBytes      = maxPasswordCharacters * utf8.UTFMax
+	bcryptInputLimit      = 72
+	longPasswordPrefix    = "sha256:"
+)
+
+// bcrypt accepts at most 72 bytes. Prehash longer UTF-8 passwords so every
+// character contributes, and tag their stored hashes to distinguish the formats.
+func longPasswordInput(password string) []byte {
+	sum := sha256.Sum256([]byte("DUCK password\x00" + password))
+	return []byte(base64.RawStdEncoding.EncodeToString(sum[:]))
+}
+
 func passwordHash(password string) ([]byte, error) {
-	if len(password) < 12 || len(password) > 72 {
-		return nil, authError(connect.CodeInvalidArgument, "Password must be 12 to 72 bytes")
+	n := utf8.RuneCountInString(password)
+	if !utf8.ValidString(password) || n < 6 || n > maxPasswordCharacters {
+		return nil, authError(connect.CodeInvalidArgument, "Password must be 6 to 63 characters")
 	}
-	return bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if len(password) <= bcryptInputLimit {
+		return bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	}
+	hash, err := bcrypt.GenerateFromPassword(longPasswordInput(password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, err
+	}
+	return append([]byte(longPasswordPrefix), hash...), nil
+}
+
+func passwordMatches(hash []byte, password string) bool {
+	if raw, tagged := bytes.CutPrefix(hash, []byte(longPasswordPrefix)); tagged {
+		return bcrypt.CompareHashAndPassword(raw, longPasswordInput(password)) == nil
+	}
+	return bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil && len(password) <= bcryptInputLimit
 }
 
 type userReader interface {

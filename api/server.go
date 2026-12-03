@@ -94,7 +94,8 @@ func main() {
 
 	auth := newAuthServer(db, configuration.AuthEnabled)
 	if *bootstrap != "" {
-		password, err := io.ReadAll(io.LimitReader(os.Stdin, 75))
+		// Allow CRLF and read one extra byte so oversized input fails validation.
+		password, err := io.ReadAll(io.LimitReader(os.Stdin, maxPasswordBytes+3))
 		if err != nil {
 			log.Fatal("Cannot read bootstrap password")
 		}
