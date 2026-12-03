@@ -672,7 +672,10 @@ tasks:
       - echo '=== Running gdcRPC unit tests ==='
       - docker compose --profile test -f docker/testing/docker-compose.yml run --rm backend-test bash -c "cd /src && go test -v -timeout=10m ./gdcRPC/"
       - echo ''
-      - echo '=== Running gdcPC race detector tests ==='
+      - echo '=== Running gdcRPC nohdf5 tests ==='
+      - docker compose --profile test -f docker/testing/docker-compose.yml run --rm backend-test go test -tags=nohdf5 -timeout=10m ./gdcRPC/
+      - echo ''
+      - echo '=== Running gdcRPC race detector tests ==='
       - docker compose --profile test -f docker/testing/docker-compose.yml run --rm backend-test bash -c "cd /src && go test -race -v -timeout=10m ./gdcRPC/"
       - echo ''
       - echo '=== Running gdcRPC coverage tests ==='

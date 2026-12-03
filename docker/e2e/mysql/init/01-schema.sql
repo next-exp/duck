@@ -90,6 +90,7 @@ CREATE TABLE IF NOT EXISTS decoderParams (
     read_pmts BOOLEAN,
     read_sipms BOOLEAN,
     read_trigger BOOLEAN,
+    read_fibers BOOLEAN DEFAULT FALSE,
     split_trigger BOOLEAN,
     no_db BOOLEAN,
     discard BOOLEAN,

@@ -1,19 +1,21 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-test('rate history renders, zooms with a detailed request, restores Auto and shows only the current run', async ({ page }) => {
-  let fleetSize = 1
+const origin = Date.parse('2026-11-04T12:00:00Z')
+const end = origin + 3_600_000
+
+async function openHistory(page: Page, fleetSize = () => 1) {
   const requests: Record<string, any>[] = []
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  const origin = Date.parse('2026-11-04T12:00:00Z')
-  const end = origin + 3600000
   await page.route('**/apiService.Auth/GetAuthStatus', route => route.fulfill({ json: {enabled:false} }))
+  await page.route('**/apiService.RunLifecycleV2/GetRunControlState', route =>
+    route.fulfill({json: {phase: 'idle', revision: 'server', actions: ['start', 'restart']}}))
   await page.route('**/apiService.DuckAPI/*', async route => {
     const method = route.request().url().split('/').pop()
     let body: any = {}
     if (method === 'GetRunNumber') body = { runNumber: 123 }
-    else if (method === 'GetGDCs') body = { gdcs: Array.from({ length: fleetSize }, (_, i) => ({ id: i + 1, name: `gdc${i + 1}`, enabled: true })) }
-    else if (method === 'GetLDCs') body = { ldcs: Array.from({ length: fleetSize }, (_, i) => ({ id: i + 1, name: `ldc${i + 1}`, enabled: true })) }
+    else if (method === 'GetGDCs') body = { gdcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `gdc${i + 1}`, enabled: true })) }
+    else if (method === 'GetLDCs') body = { ldcs: Array.from({ length: fleetSize() }, (_, i) => ({ id: i + 1, name: `ldc${i + 1}`, enabled: true })) }
     else if (method === 'GetToken') body = { token: '' }
     else if (method === 'CheckDisabled') body = { warnings: {} }
     else if (method === 'GetRateHistory') {
@@ -38,13 +40,14 @@ test('rate history renders, zooms with a detailed request, restores Auto and sho
   const panel = page.getByTestId('rate-history-panel')
   await expect(panel.getByRole('heading', { name: 'Trigger rate history' })).toBeVisible()
   await expect(panel.locator('canvas')).toBeVisible()
+  return {panel, requests, errors}
+}
+
+test('rate history loads detailed windows and restores Auto for the current run', async ({ page }) => {
+  const {panel, requests, errors} = await openHistory(page)
   await expect(panel.getByText(/incomplete coverage/)).toBeVisible()
   await expect.poll(() => requests.length).toBeGreaterThan(0)
   await page.getByTestId('rate-history-chart').scrollIntoViewIfNeeded()
-  const statisticsBox = await page.getByTestId('run-statistics-container').boundingBox()
-  const historyBox = await panel.boundingBox()
-  expect(statisticsBox!.x + statisticsBox!.width).toBeLessThan(historyBox!.x)
-  expect(Math.abs(statisticsBox!.y - historyBox!.y)).toBeLessThan(16)
   await expect(panel.getByRole('button', { name: 'Back', exact: true })).toBeDisabled()
   await panel.getByRole('button', { name: 'Select range', exact: true }).click()
   await expect(panel.getByRole('button', { name: 'Cancel selection', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -76,6 +79,17 @@ test('rate history renders, zooms with a detailed request, restores Auto and sho
   await panel.getByRole('button', { name: 'Auto', exact: true }).click()
   await expect.poll(() => requests[requests.length - 1]?.from).toBeUndefined()
   await expect(panel.getByRole('button', { name: 'Auto', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByText('Run 123', {exact: true})).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('rate history fits mobile and desktop layouts as the worker fleet changes', async ({ page }) => {
+  let fleetSize = 1
+  const {panel, errors} = await openHistory(page, () => fleetSize)
+  const statisticsBox = await page.getByTestId('run-statistics-container').boundingBox()
+  const historyBox = await panel.boundingBox()
+  expect(statisticsBox!.x + statisticsBox!.width).toBeLessThan(historyBox!.x)
+  expect(Math.abs(statisticsBox!.y - historyBox!.y)).toBeLessThan(16)
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(panel.locator('canvas')).toBeVisible()
   const mobileStatistics = await page.getByTestId('run-statistics-container').boundingBox()
@@ -92,6 +106,7 @@ test('rate history renders, zooms with a detailed request, restores Auto and sho
   fleetSize = 2
   await page.reload()
   await expect(panel.locator('canvas')).toBeVisible()
+  await expect(page.getByRole('cell', {name: 'GDC gdc2', exact: true})).toBeVisible()
   const hdStatistics = await page.getByTestId('run-statistics-container').boundingBox()
   const hdHistory = await panel.boundingBox()
   expect(hdStatistics!.x + hdStatistics!.width).toBeLessThan(hdHistory!.x)
@@ -99,6 +114,7 @@ test('rate history renders, zooms with a detailed request, restores Auto and sho
   fleetSize = 7
   await page.reload()
   await expect(panel.locator('canvas')).toBeVisible()
+  await expect(page.getByRole('cell', {name: 'GDC gdc7', exact: true})).toBeVisible()
   const largeStatistics = await page.getByTestId('run-statistics-container').boundingBox()
   const largeHistory = await panel.boundingBox()
   expect(largeHistory!.y).toBeGreaterThanOrEqual(largeStatistics!.y + largeStatistics!.height)

@@ -22,13 +22,19 @@ const id: Ref<number> = ref(0)
 const errorMsg: Ref<string> = ref("")
 const success: Ref<boolean> = ref(false);
 
+const portNumber = yup.number()
+  .integer("Port number must be an integer")
+  .min(0, "Port must be in the range 0–65535")
+  .max(65535, "Port must be in the range 0–65535")
+  .required("Port number is mandatory");
+
 const { values, errors, meta, handleSubmit, setValues, setFieldValue, defineInputBinds, submitCount } = useForm({
   validationSchema: yup.object({
     name: yup.string().required("Name is mandatory"),
     hostname: yup.string().required("Hostname is mandatory"),
     ip: yup.string().required("IP address is mandatory"),
-    grpcPort: yup.number().required("Port number is mandatory"),
-    prometheusPort: yup.number().required("Port number is mandatory"),
+    grpcPort: portNumber,
+    prometheusPort: portNumber,
   })
 });
 

@@ -84,12 +84,10 @@ func TestLDCConnectionMonitor_AllDisconnected_CancelsContext(t *testing.T) {
 	s := createTestServer()
 	s.setState(duck.RUNNING)
 
-	openChan := make(chan net.Addr, 10)
+	openChan := make(chan net.Addr)
 	closeChan := make(chan net.Addr, 10)
 
-	baseCtx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(baseCtx, "cancelCtx", cancel)
-	defer cancel()
+	defer s.cancelCtx()
 
 	done := make(chan bool, 1)
 
@@ -99,11 +97,9 @@ func TestLDCConnectionMonitor_AllDisconnected_CancelsContext(t *testing.T) {
 		done <- true
 	}()
 
-	// Send a close event (simulating all connections closed)
-	closeChan <- &net.TCPAddr{
-		IP:   net.ParseIP("127.0.0.1"),
-		Port: 6006,
-	}
+	addr := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 6006}
+	openChan <- addr
+	closeChan <- addr
 
 	// Assert - context should be cancelled
 	select {
@@ -128,12 +124,10 @@ func TestLDCConnectionMonitor_PartialConnections_StateTransitions(t *testing.T) 
 	s := createTestServer()
 	s.setState(duck.RUNNING)
 
-	openChan := make(chan net.Addr, 10)
+	openChan := make(chan net.Addr)
 	closeChan := make(chan net.Addr, 10)
 
-	baseCtx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(baseCtx, "cancelCtx", cancel)
-	defer cancel()
+	defer s.cancelCtx()
 
 	done := make(chan bool, 1)
 
@@ -176,7 +170,7 @@ func TestLDCConnectionMonitor_PartialConnections_StateTransitions(t *testing.T) 
 	}
 
 	// Cleanup
-	cancel()
+	s.cancelCtx()
 
 	select {
 	case <-done:
@@ -192,12 +186,10 @@ func TestLDCConnectionMonitor_MultipleConnectionsOpenClose(t *testing.T) {
 	s := createTestServer()
 	s.setState(duck.RUNNING)
 
-	openChan := make(chan net.Addr, 10)
+	openChan := make(chan net.Addr)
 	closeChan := make(chan net.Addr, 10)
 
-	baseCtx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(baseCtx, "cancelCtx", cancel)
-	defer cancel()
+	defer s.cancelCtx()
 
 	done := make(chan bool, 1)
 
@@ -239,8 +231,6 @@ func TestLDCConnectionMonitor_MultipleConnectionsOpenClose(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 		t.Fatal("Context should be cancelled")
 	}
-
-	cancel()
 
 	select {
 	case <-done:
@@ -365,9 +355,7 @@ func TestAcceptTCPConnections_ContextCancellation_StopsAccepting(t *testing.T) {
 	s := createTestServer()
 	dataChannel := make(chan LDCData, 10)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(ctx, "tcpConnChBufferSize", 10)
-	s.ctx = context.WithValue(ctx, "cancelCtx", cancel)
+	s.ctx = context.WithValue(s.ctx, "tcpConnChBufferSize", 10)
 
 	done := make(chan bool, 1)
 
@@ -381,7 +369,7 @@ func TestAcceptTCPConnections_ContextCancellation_StopsAccepting(t *testing.T) {
 	time.Sleep(10 * time.Millisecond)
 
 	// Cancel context and close listener (listener must be closed to unblock Accept())
-	cancel()
+	s.cancelCtx()
 	listener.Close()
 
 	// Assert - function should return
@@ -399,12 +387,10 @@ func TestLDCConnectionMonitor_ConcurrentAccess(t *testing.T) {
 	s := createTestServer()
 	s.setState(duck.RUNNING)
 
-	openChan := make(chan net.Addr, 100)
+	openChan := make(chan net.Addr)
 	closeChan := make(chan net.Addr, 100)
 
-	baseCtx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(baseCtx, "cancelCtx", cancel)
-	defer cancel()
+	defer s.cancelCtx()
 
 	done := make(chan bool, 1)
 
@@ -414,7 +400,9 @@ func TestLDCConnectionMonitor_ConcurrentAccess(t *testing.T) {
 		done <- true
 	}()
 
-	// Send many open/close events concurrently
+	// Keep one LDC connected until all concurrent handlers have drained.
+	last := &net.TCPAddr{Port: 5999}
+	openChan <- last
 	var wg sync.WaitGroup
 	numGoroutines := 10
 	eventsPerGoroutine := 10
@@ -437,8 +425,7 @@ func TestLDCConnectionMonitor_ConcurrentAccess(t *testing.T) {
 	// Wait for all events to be sent
 	wg.Wait()
 
-	// Give monitor time to process
-	time.Sleep(100 * time.Millisecond)
+	closeChan <- last
 
 	// All connections should be closed, so context should be cancelled
 	select {
@@ -447,9 +434,6 @@ func TestLDCConnectionMonitor_ConcurrentAccess(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("Context should be cancelled when all connections are closed")
 	}
-
-	// Cleanup
-	cancel()
 
 	select {
 	case <-done:
@@ -502,12 +486,10 @@ func TestLDCConnectionMonitor_ReopenedConnection(t *testing.T) {
 	s := createTestServer()
 	s.setState(duck.RUNNING)
 
-	openChan := make(chan net.Addr, 10)
-	closeChan := make(chan net.Addr, 10)
+	openChan := make(chan net.Addr)
+	closeChan := make(chan net.Addr)
 
-	baseCtx, cancel := context.WithCancel(context.Background())
-	s.ctx = context.WithValue(baseCtx, "cancelCtx", cancel)
-	defer cancel()
+	defer s.cancelCtx()
 
 	done := make(chan bool, 1)
 
@@ -519,21 +501,13 @@ func TestLDCConnectionMonitor_ReopenedConnection(t *testing.T) {
 
 	// Open connection
 	addr := &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 6006}
+	other := &net.TCPAddr{Port: 6007}
+	openChan <- other
 	openChan <- addr
-
-	time.Sleep(10 * time.Millisecond)
-
-	// Close connection
 	closeChan <- addr
-
-	time.Sleep(10 * time.Millisecond)
-
-	// Reopen same address
 	openChan <- addr
-
-	time.Sleep(10 * time.Millisecond)
-
-	// Close again - should trigger context cancel
+	closeChan <- other
+	require.NoError(t, s.getContext().Err())
 	closeChan <- addr
 
 	// Assert - context should be cancelled
@@ -543,8 +517,6 @@ func TestLDCConnectionMonitor_ReopenedConnection(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 		t.Fatal("Context should be cancelled when all connections are closed")
 	}
-
-	cancel()
 
 	select {
 	case <-done:

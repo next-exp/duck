@@ -20,52 +20,9 @@ import (
 
 // Helper function to create a test server for ldcData tests
 func createTestServerForLDCData(nGDCs int) *server {
-	builder, cancel := testhelpers.NewMockContextBuilder().
-		WithNGDCs(nGDCs).
-		WithTimeout(100 * time.Millisecond)
-	ctx := builder.Build()
-
-	return &server{
-		ctx:            ctx,
-		cancelCtx:      cancel,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.INITIALIZED,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
-}
-
-// Helper function to create a test server without nGDCs (for error testing)
-func createTestServerWithoutNGDCs() *server {
-	ctx := context.Background()
-	cancel := func() {}
-
-	return &server{
-		ctx:            ctx,
-		cancelCtx:      cancel,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.INITIALIZED,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
-}
-
-// Helper function to create a test server with invalid nGDCs type (for error testing)
-func createTestServerWithInvalidNGDCs() *server {
-	ctx := context.WithValue(context.Background(), "nGDCs", "invalid")
-	cancel := func() {}
-
-	return &server{
-		ctx:            ctx,
-		cancelCtx:      cancel,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.INITIALIZED,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
+	s := createTestServer()
+	s.ctx = context.WithValue(s.ctx, "nGDCs", nGDCs)
+	return s
 }
 
 // TestProcessData_SingleCompletePacket tests processing a complete event in one read
@@ -234,13 +191,6 @@ func TestProcessData_OutOfSequence_CancelsContext(t *testing.T) {
 	expectedEventID := -1
 	ldc := 0
 
-	// Drain dataChannel in background
-	go func() {
-		for range dataChannel {
-			// Just drain
-		}
-	}()
-
 	// Create first event
 	event1 := testhelpers.CreateLDCEventData(100, 1, 100)
 	err1 := processData(s, len(event1), event1, &eventData, dataChannel, &count, &size, &expectedEventID, &ldc)
@@ -249,18 +199,11 @@ func TestProcessData_OutOfSequence_CancelsContext(t *testing.T) {
 	// Create out-of-sequence event (expected 101, but got 105)
 	event2 := testhelpers.CreateLDCEventData(105, 1, 100)
 	err2 := processData(s, len(event2), event2, &eventData, dataChannel, &count, &size, &expectedEventID, &ldc)
-	require.NoError(t, err2)
-
-	// Context should be cancelled - check server's context
-	select {
-	case <-s.getContext().Done():
-		// Expected - context was cancelled
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("Context should be cancelled when out-of-sequence event is detected")
-	}
-
-	// expectedEventID should be updated to the new value (105 + nGDCs = 106)
-	assert.Equal(t, 106, expectedEventID)
+	require.ErrorContains(t, err2, "expected event 101, found 105")
+	require.ErrorIs(t, s.getContext().Err(), context.Canceled)
+	assert.Equal(t, 101, expectedEventID)
+	require.Len(t, dataChannel, 1)
+	assert.Equal(t, 100, (<-dataChannel).EventID)
 }
 
 // TestProcessData_EventIDOverflow tests handling of event ID overflow
@@ -664,7 +607,7 @@ func TestProcessData_ContextCancellation_PartialDataNotSent(t *testing.T) {
 // TestProcessData_MissingNGDCs_Context tests error handling when nGDCs is missing from context
 func TestProcessData_MissingNGDCs_Context(t *testing.T) {
 	// Setup
-	s := createTestServerWithoutNGDCs()
+	s := createTestServer()
 	eventData := make([][]byte, 0)
 	dataChannel := make(chan LDCData, 10)
 	count := uint32(0)
@@ -694,7 +637,8 @@ func TestProcessData_MissingNGDCs_Context(t *testing.T) {
 // TestProcessData_MissingNGDCs_InvalidType tests error handling when nGDCs has wrong type
 func TestProcessData_MissingNGDCs_InvalidType(t *testing.T) {
 	// Setup
-	s := createTestServerWithInvalidNGDCs()
+	s := createTestServer()
+	s.ctx = context.WithValue(s.ctx, "nGDCs", "invalid")
 	eventData := make([][]byte, 0)
 	dataChannel := make(chan LDCData, 10)
 	count := uint32(0)
@@ -861,7 +805,7 @@ func TestProcessData_InvalidHeaders(t *testing.T) {
 
 	// Create garbage data with valid size and magic, but random content elsewhere
 	garbageData := make([]byte, 200)
-	binary.LittleEndian.PutUint32(garbageData[0:4], 200) // Size = 200
+	binary.LittleEndian.PutUint32(garbageData[0:4], 200)                             // Size = 200
 	binary.LittleEndian.PutUint32(garbageData[4:8], uint32(duck.EVENT_MAGIC_NUMBER)) // Valid magic
 	// Fill rest with recognizable garbage pattern
 	for i := 8; i < 200; i++ {
@@ -928,4 +872,3 @@ func TestProcessData_TooSmallSize(t *testing.T) {
 		t.Fatal("Context should be cancelled when invalid size is detected")
 	}
 }
-
