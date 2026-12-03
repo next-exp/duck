@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 
+test.use({ timezoneId: 'Europe/Madrid' })
+
 const origin = Date.parse('2026-11-04T12:00:00Z')
 const end = origin + 3_600_000
 
@@ -42,6 +44,28 @@ async function openHistory(page: Page, fleetSize = () => 1) {
   await expect(panel.locator('canvas')).toBeVisible()
   return {panel, requests, errors}
 }
+
+test('draws the time axis and tooltip in the browser time zone', async ({ page }) => {
+  const labels = new Set<string>()
+  await page.exposeFunction('recordChartLabel', (text: string) => { labels.add(text) })
+  await page.addInitScript(() => {
+    // ECharts paints the axis on canvas, so the tick labels have no DOM nodes.
+    const fillText = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...position) {
+      if (this.canvas.closest('[data-testid="rate-history-canvas"]')) {
+        (window as Window & { recordChartLabel: (text: string) => void }).recordChartLabel(text)
+      }
+      fillText.call(this, text, ...position)
+    }
+  })
+  const {panel} = await openHistory(page)
+  // The fixture runs from 12:00 to 13:00 UTC, or 13:00 to 14:00 in Madrid.
+  await expect.poll(() => [...labels]).toEqual(expect.arrayContaining([
+    'Europe/Madrid', expect.stringMatching(/^13:[1-5]\d$/),
+  ]))
+  await panel.getByTestId('rate-history-canvas').hover()
+  await expect.poll(() => [...labels]).toContainEqual(expect.stringMatching(/2026-11-04 13:[\d:.]+ \+01:00/))
+})
 
 test('rate history loads detailed windows and restores Auto for the current run', async ({ page }) => {
   const {panel, requests, errors} = await openHistory(page)

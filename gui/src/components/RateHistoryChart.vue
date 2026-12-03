@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import dayjs from 'dayjs'
 import { use } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, DataZoomComponent, BrushComponent, AriaComponent } from 'echarts/components'
@@ -17,7 +18,8 @@ const root = ref<HTMLElement>()
 const chartWidth = ref(1000)
 const chart = ref<InstanceType<typeof VChart>>()
 let observer: ResizeObserver | undefined
-const formatTime = (value: number) => new Date(value).toISOString().replace('T', ' ').replace('.000Z', ' UTC')
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const formatTime = (value: number) => dayjs(value).format('YYYY-MM-DD HH:mm:ss.SSS Z')
 const option = computed<EChartsOption>(() => {
   const data: [number, number | null][] = []
   for (const bin of props.bins) {
@@ -29,10 +31,10 @@ const option = computed<EChartsOption>(() => {
   const bounds = props.window ?? props.domain
   return {
     animation: false,
-    useUTC: true,
+    useUTC: false,
     aria: { enabled: true, description: `Aggregate trigger rate history for run ${props.run}. Missing coverage is shown as gaps.` },
     grid: { left: 65, right: 25, top: 45, bottom: 85 },
-    xAxis: { axisLabel: { hideOverlap: true }, splitNumber: Math.max(3, Math.min(12, Math.floor(chartWidth.value / 110))), type: 'time', min: props.domain.from, max: props.domain.to, name: 'UTC', nameLocation: 'middle', nameGap: 30 },
+    xAxis: { axisLabel: { hideOverlap: true }, splitNumber: Math.max(3, Math.min(12, Math.floor(chartWidth.value / 110))), type: 'time', min: props.domain.from, max: props.domain.to, name: timeZone, nameLocation: 'middle', nameGap: 30 },
     yAxis: { type: 'value', min: 0, name: 'Hz' },
     tooltip: {
       trigger: 'axis', renderMode: 'richText', confine: true,
