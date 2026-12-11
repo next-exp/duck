@@ -35,6 +35,20 @@ func createTestServer(t *testing.T) *server {
 	}
 }
 
+func TestServer_StartRunUpdatesLogger(t *testing.T) {
+	s := createTestServer(t)
+	duck.AddRunNumberToLogger(&s.logger, 10020)
+	attempt := &duck.WorkerAttempt{Command: &pb.WorkerCommand{
+		RunNumber:     10021,
+		RunInstanceId: "9cc42b75-8692-42d2-bfca-57d1938a1fe0",
+	}}
+
+	require.NoError(t, s.start(attempt))
+
+	assert.Equal(t, duck.STARTING, s.getState())
+	assert.Equal(t, 10021, s.logger.RunNumber)
+}
+
 func TestServer_StartRun_FromInitialized(t *testing.T) {
 	// Setup
 	ldcConfig := testhelpers.NewTestLDCConfiguration(1, "testldc", 0)

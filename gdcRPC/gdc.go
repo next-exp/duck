@@ -84,8 +84,6 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		s.ctx = context.WithValue(s.ctx, "decoderConfig", configuration.Decoder)
 		s.ctxMutex.Unlock()
 
-		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber, attempt)
-
 		if gdcConfiguration.Decode {
 			if err := setupDecoder(s, configuration.RunNumber); err != nil {
 				s.stopOnLocalError(err.Error())

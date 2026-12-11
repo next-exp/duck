@@ -103,6 +103,10 @@ func (s *server) start(attempt *duck.WorkerAttempt) error {
 		return errors.New("Cannot start before stop")
 	}
 
+	if attempt != nil {
+		duck.AddRunNumberToLogger(&s.logger, int(attempt.Command.RunNumber), attempt)
+	}
+
 	// Setup context (protected by ctxMutex to prevent data race with changeStateOnStop)
 	s.ctxMutex.Lock()
 	s.ctx = duck.WithAttempt(context.Background(), attempt)
@@ -165,8 +169,11 @@ func (s *server) stop() error {
 }
 
 func (s *server) GetState(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.DuckReply], error) {
-	s.logger.State(s.getState())
-	return connect.NewResponse(&pb.DuckReply{Message: s.getState().String()}), nil
+	s.stateMutex.RLock()
+	defer s.stateMutex.RUnlock()
+
+	s.logger.State(s.state)
+	return connect.NewResponse(&pb.DuckReply{Message: s.state.String()}), nil
 }
 
 func (s *server) GetRunStatistics(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.RunStatisticsReply], error) {
