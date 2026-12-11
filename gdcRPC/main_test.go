@@ -16,6 +16,20 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/control"
 )
 
+func TestServer_StartRunUpdatesLogger(t *testing.T) {
+	s := createTestServer()
+	duck.AddRunNumberToLogger(&s.logger, 10020)
+	attempt := &duck.WorkerAttempt{Command: &pb.WorkerCommand{
+		RunNumber:     10021,
+		RunInstanceId: "9cc42b75-8692-42d2-bfca-57d1938a1fe0",
+	}}
+
+	require.NoError(t, s.start(attempt))
+
+	assert.Equal(t, duck.STARTING, s.getState())
+	assert.Equal(t, 10021, s.logger.RunNumber)
+}
+
 // TestServer_StartRun_StateTransition tests INITIALIZED -> STARTING state transition
 func TestServer_StartRun_StateTransition(t *testing.T) {
 	s := createTestServer()

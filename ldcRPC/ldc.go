@@ -69,8 +69,6 @@ func ldcServer(s *server, configFilename string) {
 		s.ctx = context.WithValue(s.ctx, "bufferTimeout", configuration.Duck.BufferTimeout)
 		s.ctxMutex.Unlock()
 
-		duck.AddRunNumberToLogger(&s.logger, configuration.RunNumber, attempt)
-
 		// Get GDC connection pool
 		enabledGDCs := duck.EnabledGDCs(configuration.GDCs)
 		if !pingDevices(s, &ProbingFactory{}, ldcConfiguration.Equipments) {
