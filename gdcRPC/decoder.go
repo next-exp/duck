@@ -94,7 +94,9 @@ func setupDecoder(s *server, runNumber int) error {
 	}
 	decoder.SetConfiguration(configuration)
 
-	if configuration.NoDB {
+	// HDDemo orders observed channels by electronics ID but still requires
+	// the FEC mapping and Huffman tables for decoding. Preserve writer mode.
+	if configuration.NoDB && os.Getenv("DUCK_LOAD_DECODER_DB") != "1" {
 		return nil
 	}
 	dbConn, err := decoder.ConnectToDatabase(configuration.User, configuration.Passwd, configuration.Host, configuration.DBName)

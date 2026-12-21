@@ -106,9 +106,24 @@ type DecoderConfig struct {
     Calibrations string // Calibration data source
 }
 
-// Connects to database and loads calibration data
 setupDecoder()
 ```
+
+HDDemo uses `decoderParams.no_db=1` to write the observed channels in
+electronics ID order. Its decoder still needs the run's FEC mapping and
+Huffman tables. Set `DUCK_LOAD_DECODER_DB=1` in the environment of **each
+HDDemo GDC** and keep `no_db=1`. A database connection or lookup error
+then prevents the GDC from reporting ready.
+
+| `no_db` | `DUCK_LOAD_DECODER_DB` | Load decoder tables | HDF5 channel order |
+|---|---|---|---|
+| 0 | Any | Yes | Sensor ID |
+| 1 | Unset or any value except `1` | No | Electronics ID |
+| 1 | `1` | Yes | Electronics ID |
+
+After a test run with known events, check `gdc_decoder_error_count` and
+read back `/Run/events` and the waveforms in each output file. GDC event
+counts can include events that decoding discarded.
 
 #### Event Decoding (`decodeEvent()`)
 

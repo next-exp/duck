@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	duck "github.com/jmbenlloch/next_duck/pkg"
 	"github.com/jmbenlloch/next_duck/gdcRPC/testhelpers"
+	duck "github.com/jmbenlloch/next_duck/pkg"
 	decoder "github.com/next-exp/decoder_go/pkg"
 )
 
@@ -177,6 +177,42 @@ func TestParseDecoderConfiguration_MissingConfig_ReturnsError(t *testing.T) {
 	// Assert
 	assert.Error(t, err)
 	assert.Equal(t, decoder.Configuration{}, config)
+}
+
+func TestSetupDecoderDatabaseLoading(t *testing.T) {
+	previous := decoder.GetConfiguration()
+	t.Cleanup(func() { decoder.SetConfiguration(previous) })
+
+	for _, tc := range []struct {
+		name     string
+		noDB     bool
+		override string
+		wantLoad bool
+	}{
+		{"database ordered", false, "", true},
+		{"database free", true, "", false},
+		{"override disabled", true, "0", false},
+		{"HDDemo electronics ordered with lookups", true, "1", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DUCK_LOAD_DECODER_DB", tc.override)
+			s := createTestServerForDecoder(t)
+			defer s.cancelCtx()
+			cfg := testhelpers.CreateTestDecoderConfig()
+			cfg.NoDB = tc.noDB
+			// An invalid URL escape makes the MySQL driver reject the DSN before dialing.
+			cfg.DBName = "%zz"
+			s.ctx = context.WithValue(s.ctx, "decoderConfig", cfg)
+
+			err := setupDecoder(s, 123)
+			if tc.wantLoad {
+				require.ErrorContains(t, err, "error connection to database")
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.noDB, decoder.GetConfiguration().NoDB, "preserve writer ordering")
+		})
+	}
 }
 
 // TestSetupDecoder_WithMockDB tests setupDecoder with mock database configuration
