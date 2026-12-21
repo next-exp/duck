@@ -81,8 +81,15 @@ func TestAcquisitionOwnership(t *testing.T) {
 	claim, e := client().ClaimAcquisition(ctx, connect.NewRequest(&pb.TargetRequest{RequestId: uuid.NewString(), ExpectedRunInstanceId: a}))
 	require.NoError(t, e)
 	require.Equal(t, "acquiring", claim.Msg.Outcome)
+	// Fresh client checks must leave an unchanged run at its last checkpoint.
+	acquiring := state()
+	require.Equal(t, "acquiring", acquiring.Phase)
+	require.NotEmpty(t, acquiring.Current.UpdatedAt)
+	checked := state()
+	require.Equal(t, "acquiring", checked.Phase)
+	require.Equal(t, acquiring.Current.UpdatedAt, checked.Current.UpdatedAt)
 	// The new client knows only the discovered instance; it has no Start ID.
-	stop := connect.NewRequest(&pb.TargetRequest{RequestId: uuid.NewString(), ExpectedRunInstanceId: state().Current.RunInstanceId})
+	stop := connect.NewRequest(&pb.TargetRequest{RequestId: uuid.NewString(), ExpectedRunInstanceId: checked.Current.RunInstanceId})
 	_, e = client().StopRunInstance(ctx, stop)
 	require.NoError(t, e)
 	alias := connect.NewRequest(&pb.TargetRequest{RequestId: uuid.NewString(), ExpectedRunInstanceId: a})
