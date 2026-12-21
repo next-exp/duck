@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	pb "github.com/jmbenlloch/next_duck/rpc/control"
+	"google.golang.org/protobuf/proto"
 )
 
 // WorkerLifecycle serializes preparation and release. The
@@ -35,6 +36,7 @@ type WorkerAttempt struct {
 	failure      string
 	ready        []string
 	destinations []int32
+	sipmReadout  *pb.SipmReadout
 }
 type attemptKey struct{}
 
@@ -111,6 +113,7 @@ func (w *WorkerLifecycle) observe() *pb.WorkerObservation {
 		o.Detail = a.failure
 		o.ReadyComponents = slices.Clone(a.ready)
 		o.TriggerDestinations = slices.Clone(a.destinations)
+		o.SipmReadout = a.sipmReadout
 		a.mu.Unlock()
 		st := w.Statistics()
 		o.Events = st.Events
@@ -136,7 +139,8 @@ func (w *WorkerLifecycle) Prepare(_ context.Context, r *connect.Request[pb.Worke
 		return nil, mismatch()
 	}
 	if a := w.attempt; a != nil {
-		if a.Command.RunInstanceId != c.RunInstanceId || a.Command.RunNumber != c.RunNumber || a.Command.ConfigurationRevision != c.ConfigurationRevision || !slices.Equal(a.Command.TriggerDestinations, c.TriggerDestinations) {
+		if a.Command.RunInstanceId != c.RunInstanceId || a.Command.RunNumber != c.RunNumber || a.Command.ConfigurationRevision != c.ConfigurationRevision ||
+			!slices.Equal(a.Command.TriggerDestinations, c.TriggerDestinations) || !proto.Equal(a.Command.SipmReadout, c.SipmReadout) {
 			return nil, mismatch()
 		}
 		return connect.NewResponse(o), nil

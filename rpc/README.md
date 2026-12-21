@@ -255,6 +255,38 @@ const started = await runLifecycle.prepareRun({
 - Upgrade decoding GDCs before the coordinator. They must confirm the assigned routing before DUCK reports readiness. Compare the returned acquisition mapping with the requested routes before calling `ClaimAcquisition` and starting hardware.
 - `GetRunInstance({runInstanceId: started.runInstanceId})` retrieves the frozen routing after Stop. Older records can lack this information. Leave their routing unknown.
 
+### Selecting SiPM channels for a run
+
+Supply `sipmReadout` independently of `triggerRouting`. This example selects channels 0 and 63 of FEB 0 and all channels of FEB 2. Trigger routing uses the saved defaults.
+
+```typescript
+const started = await runLifecycle.prepareRun({
+  requestId: crypto.randomUUID(),
+  expectedIdleRevision: idle.revision,
+  sipmReadout: {
+    febs: [
+      { febId: 0, channelMask: '8000000000000001' },
+      { febId: 2, channelMask: 'FFFFFFFFFFFFFFFF' },
+    ],
+  },
+})
+```
+
+- FEB IDs must be unique and in 0–55. Each mask contains exactly 16 hexadecimal digits, with channel 0 in the least significant bit. DUCK stores uppercase masks in ascending FEB order. A zero mask disables that FEB. An explicit `sipmReadout: { febs: [] }` selects no SiPM channels and skips mapping lookup.
+- With `noDB`, `readSiPMs` and `writeData` enabled on a decoding GDC, rows follow increasing electronics ID, computed as `(febId + 1) * 1000 + channel`. The coordinator freezes the layout before packets arrive, so standalone starts need a layout for both raw and zero-suppressed SiPM output.
+- Other output modes skip the fallback lookup. Each decoding GDC must confirm any reserved layout before readiness. Upgrade those workers before enabling this API on the coordinator.
+- `GetRunInstance` and `GetRunRoutingHistory` return the reserved `sipmReadout` and `sipmReadoutSource` (`next-daq` for explicitly supplied layouts, `saved-layout` for a local file, `channel-mapping` for a database lookup). A retry must supply the same FEB masks or repeat the original omission. It reuses the saved snapshot even if the file or mapping has changed.
+
+#### Standalone starts
+
+If the request omits `sipmReadout`, the coordinator first checks `DUCK_SIPM_READOUT_FILE`. Set it on the API service to the path of a JSON file containing the `sipmReadout` object alone. Include a `febs` array with explicit `febId` and `channelMask` fields. An unreadable, invalid or oversized file (over 16 KiB) blocks preparation. For example, to select all channels of FEBs 0 through 12 on a system wired that way, generate the file with
+
+```sh
+jq -n '{febs: [range(0;13) | {febId: ., channelMask: "FFFFFFFFFFFFFFFF"}]}' > sipm-readout.json
+```
+
+With no file configured, the coordinator queries the decoder database for the allocated run. It needs read access to `ChannelPosition` and `ChannelMapping`. The lookup has a five-second timeout and reads at most 3,585 rows. Missing or duplicate assignments, invalid electronics IDs and incomplete FEBs (fewer than 64 distinct channels) block preparation. Supply a layout if the mapping omits any instrumented boards or channels.
+
 ## Service Architecture
 
 ```
@@ -359,7 +391,7 @@ The worker service is `rpcControl.LifecycleWorkerV2`.
 | AbortPreparation | New request UUID and displayed preparing instance UUID | Targeted cleanup operation |
 | GetOperation | Original request UUID | Recorded operation outcome |
 | GetRunInstance | Run instance UUID | Original run, worker observations and final counter availability |
-| GetRunRoutingHistory | Positive run number | Up to 20 newest matching instance IDs, run numbers, phases, creation times and recorded trigger routes with their sources |
+| GetRunRoutingHistory | Positive run number | Up to 20 newest matching instance IDs, run numbers, phases, creation times, trigger routes and SiPM layouts with their sources |
 
 A fresh client first calls GetRunControlState with an empty message. An operator
 can start from idle or stop or abort the displayed instance from any browser.

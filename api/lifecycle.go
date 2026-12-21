@@ -115,7 +115,7 @@ func freezeTriggerRouting(run *pb.Acquisition, d duck.DecoderConfiguration, rout
 	return nil
 }
 
-func newRunRecord(ctx context.Context, tx *sql.Tx, request string, routing *pb.TriggerRouting) (*runRecord, error) {
+func newRunRecord(ctx context.Context, tx *sql.Tx, request string, options *pb.PrepareRequest) (*runRecord, error) {
 	c, err := duck.ReadConfigurationFromDB(database.New(tx))
 	if err != nil {
 		return nil, err
@@ -131,7 +131,10 @@ func newRunRecord(ctx context.Context, tx *sql.Tx, request string, routing *pb.T
 	if err != nil {
 		return nil, err
 	}
-	if err = freezeTriggerRouting(r.Run, c.Decoder, routing); err != nil {
+	if err = freezeTriggerRouting(r.Run, c.Decoder, options.TriggerRouting); err != nil {
+		return nil, err
+	}
+	if err = freezeSipmReadout(ctx, r.Run, c, options.SipmReadout); err != nil {
 		return nil, err
 	}
 	if err = checkAvailableWorkers(ctx, r); err != nil {
@@ -189,7 +192,7 @@ func describeRun(c duck.Configuration, request string) (*runRecord, error) {
 	}
 	return r, nil
 }
-func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, routing *pb.TriggerRouting) (*pb.RunOperation, error) {
+func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, options *pb.PrepareRequest) (*pb.RunOperation, error) {
 	if !validID(id) || !validID(pre) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request and precondition require canonical UUIDs"))
 	}
@@ -217,8 +220,15 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, rou
 			if original.Run.GetTriggerRoutingSource() == routingRequest {
 				explicit = original.Run.TriggerRouting
 			}
-			if !proto.Equal(explicit, routing) {
+			if !proto.Equal(explicit, options.TriggerRouting) {
 				return nil, conflict("request ID already used with different trigger routing")
+			}
+			var readout *pb.SipmReadout
+			if original.Run.GetSipmReadoutSource() == routingRequest {
+				readout = original.Run.SipmReadout
+			}
+			if !proto.Equal(readout, options.SipmReadout) {
+				return nil, conflict("request ID already used with different SiPM readout")
 			}
 		}
 		if action == "claim" {
@@ -250,7 +260,7 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, rou
 		if h.active != "" || h.revision != pre {
 			return nil, conflict("idle revision changed")
 		}
-		r, err = newRunRecord(ctx, tx, id, routing)
+		r, err = newRunRecord(ctx, tx, id, options)
 		if err != nil {
 			return nil, err
 		}
@@ -337,7 +347,12 @@ func (s *DuckAPIServer) PrepareRun(ctx context.Context, q *connect.Request[pb.Pr
 		slices.Sort(routing.Trg1Codes)
 		slices.Sort(routing.Trg2Codes)
 	}
-	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision, routing)
+	readout, err := canonicalSipmReadout(q.Msg.SipmReadout)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	options := &pb.PrepareRequest{TriggerRouting: routing, SipmReadout: readout}
+	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision, options)
 	return connect.NewResponse(op), e
 }
 func (s *DuckAPIServer) ClaimAcquisition(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {

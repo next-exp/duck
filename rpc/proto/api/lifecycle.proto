@@ -25,11 +25,20 @@ message TriggerRouting {
   repeated uint32 trg1_codes = 2;
   repeated uint32 trg2_codes = 3;
 }
+message SipmFeb {
+  uint32 feb_id = 1; // Zero-based FEB number, 0..55.
+  string channel_mask = 2; // 16 hex digits. The least significant bit selects channel 0.
+}
+message SipmReadout {
+  repeated SipmFeb febs = 1;
+}
 message PrepareRequest {
   string request_id = 1;
   string expected_idle_revision = 2;
   // Only omission selects the saved decoder defaults. An empty map is invalid.
   TriggerRouting trigger_routing = 3;
+  // Empty selects no channels. Only omission can select the run mapping.
+  SipmReadout sipm_readout = 4;
 }
 message TargetRequest {
   string request_id = 1;
@@ -46,7 +55,7 @@ message GetRunRoutingHistoryRequest {
 }
 message GetRunRoutingHistoryResponse {
   // At most 20 instances, newest first. Only identity, phase, creation time
-  // and recorded trigger routing are included.
+  // and recorded trigger routing and SiPM readout are included.
   repeated Acquisition runs = 1;
 }
 message RunOperation {
@@ -102,6 +111,8 @@ message Acquisition {
   // Frozen at reservation, absent on historical runs predating routing.
   TriggerRouting trigger_routing = 13;
   string trigger_routing_source = 14;
+  SipmReadout sipm_readout = 15;
+  string sipm_readout_source = 16;
 }
 message ControlSnapshot {
   string revision = 1;

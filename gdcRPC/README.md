@@ -105,7 +105,7 @@ The DUCK configuration database and the decoder database serve separate purposes
 | `no_db` | Channel selection and order | Sensor IDs in HDF5 |
 |---|---|---|
 | 0 | Use the run's electronics-to-sensor mapping and order by sensor ID | Mapped sensor IDs |
-| 1 | Order the observed channels by electronics ID | −1 (unassigned) |
+| 1 | Order channels by electronics ID, with fixed SiPM rows for the run | −1 (unassigned) |
 
 Both modes require the run's `HuffmanCodesPmt` and `HuffmanCodesSipm`
 tables for compressed data and `FecElecIDBase` for PMT and fiber electronics
@@ -114,8 +114,31 @@ IDs. The pinned decoder also queries `ChannelMapping` joined to
 detector-specific environment setting is required. Changing `no_db`
 can change the shape and order of waveform and trigger datasets.
 
-Connection and lookup errors fail preparation. A successful query may still
-return an empty or incomplete set of rows for the run.
+Connection and lookup errors fail preparation.
+
+#### SiPM readout and zero suppression
+
+Every decoding GDC validates and confirms the run's `sipmReadout` selection.
+When `no_db=1`, `read_sipms=1` and `write_data=1`, the worker fixes the
+SiPM rows before reporting readiness. The same selection applies to every
+trigger stream and file rotation. Sensor-ordered output keeps its database
+ordering.
+
+- A supplied FEB mask selects channels by bit, with bit 0 selecting channel
+  0. Rows are sorted by electronics ID, `(febId + 1) * 1000 + channel`.
+- An explicitly empty selection or all-zero masks disable SiPM rows.
+- For standalone starts the coordinator checks [the saved layout](../rpc/README.md#standalone-starts)
+  in `DUCK_SIPM_READOUT_FILE` first, then the run mapping if no file is configured.
+  A GDC receiving no layout from a legacy coordinator uses its own run mapping.
+  An empty mapping, repeated sensor IDs, invalid electronics IDs or fewer than
+  64 channels on a mapped FEB fail preparation.
+
+Suppressed channels are zero-filled. Even when the first event is fully
+suppressed, the paired SiPM links provide the waveform length. The decoder
+flags an incomplete link pair as an event error, and the GDC discards that
+event and counts it. A waveform outside the selection, or an event missing
+both SiPM data and the window header when rows are required, fails the write
+and leaves the subrun incomplete.
 
 After a test run with known events, check `gdc_decoder_error_count` and
 read back `/Run/events` and the waveforms in each output file. GDC event

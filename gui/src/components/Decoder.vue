@@ -372,7 +372,9 @@ onMounted(() => {
               </div>
             </div>
             <p id="decoder-order-help" class="mx-2 text-sm">
-              When checked, HDF5 stores observed channels in electronics ID order with sensor ID −1.
+              When checked, HDF5 stores channels in electronics ID order with sensor ID −1.
+              SiPM rows stay fixed for the run. Suppressed channels contain zeros.
+              Standalone starts need a saved SiPM layout or a complete run mapping when writing these rows.
               When unchecked, the decoder maps channels to sensor IDs and sorts by sensor ID.
               Both modes require the decoder database for FEC bases and Huffman codes.
             </p>

@@ -104,7 +104,31 @@ func setupDecoder(s *server, runNumber int) error {
 		return message
 	}
 	defer dbConn.Close()
-	return decoder.LoadDatabase(dbConn, runNumber)
+	if err := decoder.LoadDatabase(dbConn, runNumber); err != nil {
+		return err
+	}
+	return configureSipmReadout(duck.Attempt(s.getContext()))
+}
+
+func configureSipmReadout(attempt *duck.WorkerAttempt) error {
+	// Every decoding GDC must validate and echo the run's selection, even
+	// when its writer uses sensor ordering or decoded output is disabled.
+	ids, err := attempt.SipmReadout()
+	if err != nil {
+		return fmt.Errorf("invalid SiPM readout: %w", err)
+	}
+	cfg := decoder.GetConfiguration()
+	if !cfg.NoDB || !cfg.ReadSiPMs || !cfg.WriteData {
+		return nil
+	}
+	// Resolve once before readiness, never from the first (possibly
+	// suppressed) event. Only an omitted selection uses the run database.
+	cfg.SipmElectronicsIDs, err = decoder.ResolveSipmElectronicsIDs(ids)
+	if err != nil {
+		return fmt.Errorf("resolving SiPM electronics IDs: %w", err)
+	}
+	decoder.SetConfiguration(cfg)
+	return nil
 }
 
 func decodeEvent(s *server, eventID int, eventData []byte, w WriterChannels, decoderConfig duck.DecoderConfiguration) {

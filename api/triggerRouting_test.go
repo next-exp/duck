@@ -130,7 +130,8 @@ func TestDecodingGDCMustConfirmExactTriggerRouting(t *testing.T) {
 			defer srv.Close()
 			run := &pb.Acquisition{RunInstanceId: obs.RunInstanceId, ConfigurationRevision: obs.ConfigurationRevision, Phase: tc.phase, CreatedAt: timestamp(), TriggerRouting: routing, Services: []*pb.ServiceObservation{{Role: obs.Role, Name: obs.Name, Requirements: obs.ReadyComponents}}}
 			r := &runRecord{Run: run, Workers: []workerTarget{{Slot: obs.Slot, Address: srv.URL}}}
-			require.Equal(t, tc.want, r.reconcile(context.Background()), run.Detail)
+			phase, _ := r.reconcile(t.Context())
+			require.Equal(t, tc.want, phase, run.Detail)
 			if tc.want == "failing" {
 				require.Contains(t, run.Detail, "did not confirm the reserved trigger routing")
 			}
@@ -155,7 +156,8 @@ func TestFinalWriterFailureDuringStop(t *testing.T) {
 			defer srv.Close()
 			run := &pb.Acquisition{RunInstanceId: obs.RunInstanceId, ConfigurationRevision: obs.ConfigurationRevision, Phase: "stopping", Services: []*pb.ServiceObservation{{Role: obs.Role, Name: obs.Name}}}
 			r := &runRecord{Run: run, Workers: []workerTarget{{Slot: obs.Slot, Address: srv.URL}}}
-			require.Equal(t, tc.phase, r.reconcile(context.Background()))
+			phase, _ := r.reconcile(t.Context())
+			require.Equal(t, tc.phase, phase)
 			if tc.detail != "" {
 				require.Equal(t, "gdc1: "+tc.detail, run.Detail)
 			}

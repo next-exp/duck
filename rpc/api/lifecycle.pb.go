@@ -119,19 +119,117 @@ func (x *TriggerRouting) GetTrg2Codes() []uint32 {
 	return nil
 }
 
+type SipmFeb struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FebId         uint32                 `protobuf:"varint,1,opt,name=feb_id,json=febId,proto3" json:"feb_id,omitempty"`                  // Zero-based FEB number, 0..55.
+	ChannelMask   string                 `protobuf:"bytes,2,opt,name=channel_mask,json=channelMask,proto3" json:"channel_mask,omitempty"` // 16 hex digits. The least significant bit selects channel 0.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SipmFeb) Reset() {
+	*x = SipmFeb{}
+	mi := &file_lifecycle_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SipmFeb) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SipmFeb) ProtoMessage() {}
+
+func (x *SipmFeb) ProtoReflect() protoreflect.Message {
+	mi := &file_lifecycle_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SipmFeb.ProtoReflect.Descriptor instead.
+func (*SipmFeb) Descriptor() ([]byte, []int) {
+	return file_lifecycle_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SipmFeb) GetFebId() uint32 {
+	if x != nil {
+		return x.FebId
+	}
+	return 0
+}
+
+func (x *SipmFeb) GetChannelMask() string {
+	if x != nil {
+		return x.ChannelMask
+	}
+	return ""
+}
+
+type SipmReadout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Febs          []*SipmFeb             `protobuf:"bytes,1,rep,name=febs,proto3" json:"febs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SipmReadout) Reset() {
+	*x = SipmReadout{}
+	mi := &file_lifecycle_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SipmReadout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SipmReadout) ProtoMessage() {}
+
+func (x *SipmReadout) ProtoReflect() protoreflect.Message {
+	mi := &file_lifecycle_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SipmReadout.ProtoReflect.Descriptor instead.
+func (*SipmReadout) Descriptor() ([]byte, []int) {
+	return file_lifecycle_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SipmReadout) GetFebs() []*SipmFeb {
+	if x != nil {
+		return x.Febs
+	}
+	return nil
+}
+
 type PrepareRequest struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	RequestId            string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	ExpectedIdleRevision string                 `protobuf:"bytes,2,opt,name=expected_idle_revision,json=expectedIdleRevision,proto3" json:"expected_idle_revision,omitempty"`
 	// Only omission selects the saved decoder defaults. An empty map is invalid.
 	TriggerRouting *TriggerRouting `protobuf:"bytes,3,opt,name=trigger_routing,json=triggerRouting,proto3" json:"trigger_routing,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Empty selects no channels. Only omission can select the run mapping.
+	SipmReadout   *SipmReadout `protobuf:"bytes,4,opt,name=sipm_readout,json=sipmReadout,proto3" json:"sipm_readout,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PrepareRequest) Reset() {
 	*x = PrepareRequest{}
-	mi := &file_lifecycle_proto_msgTypes[2]
+	mi := &file_lifecycle_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -143,7 +241,7 @@ func (x *PrepareRequest) String() string {
 func (*PrepareRequest) ProtoMessage() {}
 
 func (x *PrepareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[2]
+	mi := &file_lifecycle_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -156,7 +254,7 @@ func (x *PrepareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareRequest.ProtoReflect.Descriptor instead.
 func (*PrepareRequest) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{2}
+	return file_lifecycle_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PrepareRequest) GetRequestId() string {
@@ -180,6 +278,13 @@ func (x *PrepareRequest) GetTriggerRouting() *TriggerRouting {
 	return nil
 }
 
+func (x *PrepareRequest) GetSipmReadout() *SipmReadout {
+	if x != nil {
+		return x.SipmReadout
+	}
+	return nil
+}
+
 type TargetRequest struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	RequestId             string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -190,7 +295,7 @@ type TargetRequest struct {
 
 func (x *TargetRequest) Reset() {
 	*x = TargetRequest{}
-	mi := &file_lifecycle_proto_msgTypes[3]
+	mi := &file_lifecycle_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -202,7 +307,7 @@ func (x *TargetRequest) String() string {
 func (*TargetRequest) ProtoMessage() {}
 
 func (x *TargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[3]
+	mi := &file_lifecycle_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -215,7 +320,7 @@ func (x *TargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TargetRequest.ProtoReflect.Descriptor instead.
 func (*TargetRequest) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{3}
+	return file_lifecycle_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TargetRequest) GetRequestId() string {
@@ -241,7 +346,7 @@ type OperationQuery struct {
 
 func (x *OperationQuery) Reset() {
 	*x = OperationQuery{}
-	mi := &file_lifecycle_proto_msgTypes[4]
+	mi := &file_lifecycle_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -253,7 +358,7 @@ func (x *OperationQuery) String() string {
 func (*OperationQuery) ProtoMessage() {}
 
 func (x *OperationQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[4]
+	mi := &file_lifecycle_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -266,7 +371,7 @@ func (x *OperationQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationQuery.ProtoReflect.Descriptor instead.
 func (*OperationQuery) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{4}
+	return file_lifecycle_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *OperationQuery) GetRequestId() string {
@@ -285,7 +390,7 @@ type InstanceQuery struct {
 
 func (x *InstanceQuery) Reset() {
 	*x = InstanceQuery{}
-	mi := &file_lifecycle_proto_msgTypes[5]
+	mi := &file_lifecycle_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +402,7 @@ func (x *InstanceQuery) String() string {
 func (*InstanceQuery) ProtoMessage() {}
 
 func (x *InstanceQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[5]
+	mi := &file_lifecycle_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +415,7 @@ func (x *InstanceQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstanceQuery.ProtoReflect.Descriptor instead.
 func (*InstanceQuery) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{5}
+	return file_lifecycle_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *InstanceQuery) GetRunInstanceId() string {
@@ -329,7 +434,7 @@ type GetRunRoutingHistoryRequest struct {
 
 func (x *GetRunRoutingHistoryRequest) Reset() {
 	*x = GetRunRoutingHistoryRequest{}
-	mi := &file_lifecycle_proto_msgTypes[6]
+	mi := &file_lifecycle_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -341,7 +446,7 @@ func (x *GetRunRoutingHistoryRequest) String() string {
 func (*GetRunRoutingHistoryRequest) ProtoMessage() {}
 
 func (x *GetRunRoutingHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[6]
+	mi := &file_lifecycle_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -354,7 +459,7 @@ func (x *GetRunRoutingHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRoutingHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetRunRoutingHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{6}
+	return file_lifecycle_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetRunRoutingHistoryRequest) GetRunNumber() int32 {
@@ -367,7 +472,7 @@ func (x *GetRunRoutingHistoryRequest) GetRunNumber() int32 {
 type GetRunRoutingHistoryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 20 instances, newest first. Only identity, phase, creation time
-	// and recorded trigger routing are included.
+	// and recorded trigger routing and SiPM readout are included.
 	Runs          []*Acquisition `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -375,7 +480,7 @@ type GetRunRoutingHistoryResponse struct {
 
 func (x *GetRunRoutingHistoryResponse) Reset() {
 	*x = GetRunRoutingHistoryResponse{}
-	mi := &file_lifecycle_proto_msgTypes[7]
+	mi := &file_lifecycle_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -387,7 +492,7 @@ func (x *GetRunRoutingHistoryResponse) String() string {
 func (*GetRunRoutingHistoryResponse) ProtoMessage() {}
 
 func (x *GetRunRoutingHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[7]
+	mi := &file_lifecycle_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -400,7 +505,7 @@ func (x *GetRunRoutingHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRoutingHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetRunRoutingHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{7}
+	return file_lifecycle_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetRunRoutingHistoryResponse) GetRuns() []*Acquisition {
@@ -430,7 +535,7 @@ type RunOperation struct {
 
 func (x *RunOperation) Reset() {
 	*x = RunOperation{}
-	mi := &file_lifecycle_proto_msgTypes[8]
+	mi := &file_lifecycle_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +547,7 @@ func (x *RunOperation) String() string {
 func (*RunOperation) ProtoMessage() {}
 
 func (x *RunOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[8]
+	mi := &file_lifecycle_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +560,7 @@ func (x *RunOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunOperation.ProtoReflect.Descriptor instead.
 func (*RunOperation) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{8}
+	return file_lifecycle_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RunOperation) GetRequestId() string {
@@ -565,7 +670,7 @@ type ServiceObservation struct {
 
 func (x *ServiceObservation) Reset() {
 	*x = ServiceObservation{}
-	mi := &file_lifecycle_proto_msgTypes[9]
+	mi := &file_lifecycle_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +682,7 @@ func (x *ServiceObservation) String() string {
 func (*ServiceObservation) ProtoMessage() {}
 
 func (x *ServiceObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[9]
+	mi := &file_lifecycle_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +695,7 @@ func (x *ServiceObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceObservation.ProtoReflect.Descriptor instead.
 func (*ServiceObservation) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{9}
+	return file_lifecycle_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ServiceObservation) GetName() string {
@@ -710,7 +815,7 @@ type StageEvent struct {
 
 func (x *StageEvent) Reset() {
 	*x = StageEvent{}
-	mi := &file_lifecycle_proto_msgTypes[10]
+	mi := &file_lifecycle_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +827,7 @@ func (x *StageEvent) String() string {
 func (*StageEvent) ProtoMessage() {}
 
 func (x *StageEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[10]
+	mi := &file_lifecycle_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +840,7 @@ func (x *StageEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageEvent.ProtoReflect.Descriptor instead.
 func (*StageEvent) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{10}
+	return file_lifecycle_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StageEvent) GetAt() string {
@@ -783,13 +888,15 @@ type Acquisition struct {
 	// Frozen at reservation, absent on historical runs predating routing.
 	TriggerRouting       *TriggerRouting `protobuf:"bytes,13,opt,name=trigger_routing,json=triggerRouting,proto3" json:"trigger_routing,omitempty"`
 	TriggerRoutingSource string          `protobuf:"bytes,14,opt,name=trigger_routing_source,json=triggerRoutingSource,proto3" json:"trigger_routing_source,omitempty"`
+	SipmReadout          *SipmReadout    `protobuf:"bytes,15,opt,name=sipm_readout,json=sipmReadout,proto3" json:"sipm_readout,omitempty"`
+	SipmReadoutSource    string          `protobuf:"bytes,16,opt,name=sipm_readout_source,json=sipmReadoutSource,proto3" json:"sipm_readout_source,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Acquisition) Reset() {
 	*x = Acquisition{}
-	mi := &file_lifecycle_proto_msgTypes[11]
+	mi := &file_lifecycle_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +908,7 @@ func (x *Acquisition) String() string {
 func (*Acquisition) ProtoMessage() {}
 
 func (x *Acquisition) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[11]
+	mi := &file_lifecycle_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +921,7 @@ func (x *Acquisition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Acquisition.ProtoReflect.Descriptor instead.
 func (*Acquisition) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{11}
+	return file_lifecycle_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Acquisition) GetRunInstanceId() string {
@@ -915,6 +1022,20 @@ func (x *Acquisition) GetTriggerRoutingSource() string {
 	return ""
 }
 
+func (x *Acquisition) GetSipmReadout() *SipmReadout {
+	if x != nil {
+		return x.SipmReadout
+	}
+	return nil
+}
+
+func (x *Acquisition) GetSipmReadoutSource() string {
+	if x != nil {
+		return x.SipmReadoutSource
+	}
+	return ""
+}
+
 type ControlSnapshot struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Revision            string                 `protobuf:"bytes,1,opt,name=revision,proto3" json:"revision,omitempty"`
@@ -930,7 +1051,7 @@ type ControlSnapshot struct {
 
 func (x *ControlSnapshot) Reset() {
 	*x = ControlSnapshot{}
-	mi := &file_lifecycle_proto_msgTypes[12]
+	mi := &file_lifecycle_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1063,7 @@ func (x *ControlSnapshot) String() string {
 func (*ControlSnapshot) ProtoMessage() {}
 
 func (x *ControlSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_proto_msgTypes[12]
+	mi := &file_lifecycle_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1076,7 @@ func (x *ControlSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ControlSnapshot.ProtoReflect.Descriptor instead.
 func (*ControlSnapshot) Descriptor() ([]byte, []int) {
-	return file_lifecycle_proto_rawDescGZIP(), []int{12}
+	return file_lifecycle_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ControlSnapshot) GetRevision() string {
@@ -1021,12 +1142,18 @@ const file_lifecycle_proto_rawDesc = "" +
 	"\n" +
 	"trg1_codes\x18\x02 \x03(\rR\ttrg1Codes\x12\x1d\n" +
 	"\n" +
-	"trg2_codes\x18\x03 \x03(\rR\ttrg2Codes\"\xaa\x01\n" +
+	"trg2_codes\x18\x03 \x03(\rR\ttrg2Codes\"C\n" +
+	"\aSipmFeb\x12\x15\n" +
+	"\x06feb_id\x18\x01 \x01(\rR\x05febId\x12!\n" +
+	"\fchannel_mask\x18\x02 \x01(\tR\vchannelMask\"6\n" +
+	"\vSipmReadout\x12'\n" +
+	"\x04febs\x18\x01 \x03(\v2\x13.apiService.SipmFebR\x04febs\"\xe6\x01\n" +
 	"\x0ePrepareRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x124\n" +
 	"\x16expected_idle_revision\x18\x02 \x01(\tR\x14expectedIdleRevision\x12C\n" +
-	"\x0ftrigger_routing\x18\x03 \x01(\v2\x1a.apiService.TriggerRoutingR\x0etriggerRouting\"g\n" +
+	"\x0ftrigger_routing\x18\x03 \x01(\v2\x1a.apiService.TriggerRoutingR\x0etriggerRouting\x12:\n" +
+	"\fsipm_readout\x18\x04 \x01(\v2\x17.apiService.SipmReadoutR\vsipmReadout\"g\n" +
 	"\rTargetRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x127\n" +
@@ -1083,7 +1210,7 @@ const file_lifecycle_proto_rawDesc = "" +
 	"\x02at\x18\x01 \x01(\tR\x02at\x12\x18\n" +
 	"\aservice\x18\x02 \x01(\tR\aservice\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12\x16\n" +
-	"\x06detail\x18\x04 \x01(\tR\x06detail\"\xbd\x04\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\"\xa9\x05\n" +
 	"\vAcquisition\x12&\n" +
 	"\x0frun_instance_id\x18\x01 \x01(\tR\rrunInstanceId\x12\x1d\n" +
 	"\n" +
@@ -1103,7 +1230,9 @@ const file_lifecycle_proto_rawDesc = "" +
 	"\vfinished_at\x18\f \x01(\tR\n" +
 	"finishedAt\x12C\n" +
 	"\x0ftrigger_routing\x18\r \x01(\v2\x1a.apiService.TriggerRoutingR\x0etriggerRouting\x124\n" +
-	"\x16trigger_routing_source\x18\x0e \x01(\tR\x14triggerRoutingSource\"\xa1\x02\n" +
+	"\x16trigger_routing_source\x18\x0e \x01(\tR\x14triggerRoutingSource\x12:\n" +
+	"\fsipm_readout\x18\x0f \x01(\v2\x17.apiService.SipmReadoutR\vsipmReadout\x12.\n" +
+	"\x13sipm_readout_source\x18\x10 \x01(\tR\x11sipmReadoutSource\"\xa1\x02\n" +
 	"\x0fControlSnapshot\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\tR\brevision\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x121\n" +
@@ -1135,54 +1264,59 @@ func file_lifecycle_proto_rawDescGZIP() []byte {
 	return file_lifecycle_proto_rawDescData
 }
 
-var file_lifecycle_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_lifecycle_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_lifecycle_proto_goTypes = []any{
 	(*StateQuery)(nil),                   // 0: apiService.StateQuery
 	(*TriggerRouting)(nil),               // 1: apiService.TriggerRouting
-	(*PrepareRequest)(nil),               // 2: apiService.PrepareRequest
-	(*TargetRequest)(nil),                // 3: apiService.TargetRequest
-	(*OperationQuery)(nil),               // 4: apiService.OperationQuery
-	(*InstanceQuery)(nil),                // 5: apiService.InstanceQuery
-	(*GetRunRoutingHistoryRequest)(nil),  // 6: apiService.GetRunRoutingHistoryRequest
-	(*GetRunRoutingHistoryResponse)(nil), // 7: apiService.GetRunRoutingHistoryResponse
-	(*RunOperation)(nil),                 // 8: apiService.RunOperation
-	(*ServiceObservation)(nil),           // 9: apiService.ServiceObservation
-	(*StageEvent)(nil),                   // 10: apiService.StageEvent
-	(*Acquisition)(nil),                  // 11: apiService.Acquisition
-	(*ControlSnapshot)(nil),              // 12: apiService.ControlSnapshot
-	(*RestartTargetStatus)(nil),          // 13: apiService.RestartTargetStatus
+	(*SipmFeb)(nil),                      // 2: apiService.SipmFeb
+	(*SipmReadout)(nil),                  // 3: apiService.SipmReadout
+	(*PrepareRequest)(nil),               // 4: apiService.PrepareRequest
+	(*TargetRequest)(nil),                // 5: apiService.TargetRequest
+	(*OperationQuery)(nil),               // 6: apiService.OperationQuery
+	(*InstanceQuery)(nil),                // 7: apiService.InstanceQuery
+	(*GetRunRoutingHistoryRequest)(nil),  // 8: apiService.GetRunRoutingHistoryRequest
+	(*GetRunRoutingHistoryResponse)(nil), // 9: apiService.GetRunRoutingHistoryResponse
+	(*RunOperation)(nil),                 // 10: apiService.RunOperation
+	(*ServiceObservation)(nil),           // 11: apiService.ServiceObservation
+	(*StageEvent)(nil),                   // 12: apiService.StageEvent
+	(*Acquisition)(nil),                  // 13: apiService.Acquisition
+	(*ControlSnapshot)(nil),              // 14: apiService.ControlSnapshot
+	(*RestartTargetStatus)(nil),          // 15: apiService.RestartTargetStatus
 }
 var file_lifecycle_proto_depIdxs = []int32{
-	1,  // 0: apiService.PrepareRequest.trigger_routing:type_name -> apiService.TriggerRouting
-	11, // 1: apiService.GetRunRoutingHistoryResponse.runs:type_name -> apiService.Acquisition
-	13, // 2: apiService.RunOperation.restart_targets:type_name -> apiService.RestartTargetStatus
-	10, // 3: apiService.RunOperation.restart_events:type_name -> apiService.StageEvent
-	9,  // 4: apiService.Acquisition.services:type_name -> apiService.ServiceObservation
-	10, // 5: apiService.Acquisition.stages:type_name -> apiService.StageEvent
-	1,  // 6: apiService.Acquisition.trigger_routing:type_name -> apiService.TriggerRouting
-	11, // 7: apiService.ControlSnapshot.current:type_name -> apiService.Acquisition
-	8,  // 8: apiService.ControlSnapshot.latest_operation:type_name -> apiService.RunOperation
-	0,  // 9: apiService.RunLifecycleV2.GetRunControlState:input_type -> apiService.StateQuery
-	2,  // 10: apiService.RunLifecycleV2.PrepareRun:input_type -> apiService.PrepareRequest
-	3,  // 11: apiService.RunLifecycleV2.ClaimAcquisition:input_type -> apiService.TargetRequest
-	3,  // 12: apiService.RunLifecycleV2.StopRunInstance:input_type -> apiService.TargetRequest
-	3,  // 13: apiService.RunLifecycleV2.AbortPreparation:input_type -> apiService.TargetRequest
-	4,  // 14: apiService.RunLifecycleV2.GetOperation:input_type -> apiService.OperationQuery
-	5,  // 15: apiService.RunLifecycleV2.GetRunInstance:input_type -> apiService.InstanceQuery
-	6,  // 16: apiService.RunLifecycleV2.GetRunRoutingHistory:input_type -> apiService.GetRunRoutingHistoryRequest
-	12, // 17: apiService.RunLifecycleV2.GetRunControlState:output_type -> apiService.ControlSnapshot
-	8,  // 18: apiService.RunLifecycleV2.PrepareRun:output_type -> apiService.RunOperation
-	8,  // 19: apiService.RunLifecycleV2.ClaimAcquisition:output_type -> apiService.RunOperation
-	8,  // 20: apiService.RunLifecycleV2.StopRunInstance:output_type -> apiService.RunOperation
-	8,  // 21: apiService.RunLifecycleV2.AbortPreparation:output_type -> apiService.RunOperation
-	8,  // 22: apiService.RunLifecycleV2.GetOperation:output_type -> apiService.RunOperation
-	11, // 23: apiService.RunLifecycleV2.GetRunInstance:output_type -> apiService.Acquisition
-	7,  // 24: apiService.RunLifecycleV2.GetRunRoutingHistory:output_type -> apiService.GetRunRoutingHistoryResponse
-	17, // [17:25] is the sub-list for method output_type
-	9,  // [9:17] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	2,  // 0: apiService.SipmReadout.febs:type_name -> apiService.SipmFeb
+	1,  // 1: apiService.PrepareRequest.trigger_routing:type_name -> apiService.TriggerRouting
+	3,  // 2: apiService.PrepareRequest.sipm_readout:type_name -> apiService.SipmReadout
+	13, // 3: apiService.GetRunRoutingHistoryResponse.runs:type_name -> apiService.Acquisition
+	15, // 4: apiService.RunOperation.restart_targets:type_name -> apiService.RestartTargetStatus
+	12, // 5: apiService.RunOperation.restart_events:type_name -> apiService.StageEvent
+	11, // 6: apiService.Acquisition.services:type_name -> apiService.ServiceObservation
+	12, // 7: apiService.Acquisition.stages:type_name -> apiService.StageEvent
+	1,  // 8: apiService.Acquisition.trigger_routing:type_name -> apiService.TriggerRouting
+	3,  // 9: apiService.Acquisition.sipm_readout:type_name -> apiService.SipmReadout
+	13, // 10: apiService.ControlSnapshot.current:type_name -> apiService.Acquisition
+	10, // 11: apiService.ControlSnapshot.latest_operation:type_name -> apiService.RunOperation
+	0,  // 12: apiService.RunLifecycleV2.GetRunControlState:input_type -> apiService.StateQuery
+	4,  // 13: apiService.RunLifecycleV2.PrepareRun:input_type -> apiService.PrepareRequest
+	5,  // 14: apiService.RunLifecycleV2.ClaimAcquisition:input_type -> apiService.TargetRequest
+	5,  // 15: apiService.RunLifecycleV2.StopRunInstance:input_type -> apiService.TargetRequest
+	5,  // 16: apiService.RunLifecycleV2.AbortPreparation:input_type -> apiService.TargetRequest
+	6,  // 17: apiService.RunLifecycleV2.GetOperation:input_type -> apiService.OperationQuery
+	7,  // 18: apiService.RunLifecycleV2.GetRunInstance:input_type -> apiService.InstanceQuery
+	8,  // 19: apiService.RunLifecycleV2.GetRunRoutingHistory:input_type -> apiService.GetRunRoutingHistoryRequest
+	14, // 20: apiService.RunLifecycleV2.GetRunControlState:output_type -> apiService.ControlSnapshot
+	10, // 21: apiService.RunLifecycleV2.PrepareRun:output_type -> apiService.RunOperation
+	10, // 22: apiService.RunLifecycleV2.ClaimAcquisition:output_type -> apiService.RunOperation
+	10, // 23: apiService.RunLifecycleV2.StopRunInstance:output_type -> apiService.RunOperation
+	10, // 24: apiService.RunLifecycleV2.AbortPreparation:output_type -> apiService.RunOperation
+	10, // 25: apiService.RunLifecycleV2.GetOperation:output_type -> apiService.RunOperation
+	13, // 26: apiService.RunLifecycleV2.GetRunInstance:output_type -> apiService.Acquisition
+	9,  // 27: apiService.RunLifecycleV2.GetRunRoutingHistory:output_type -> apiService.GetRunRoutingHistoryResponse
+	20, // [20:28] is the sub-list for method output_type
+	12, // [12:20] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_lifecycle_proto_init() }
@@ -1197,7 +1331,7 @@ func file_lifecycle_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lifecycle_proto_rawDesc), len(file_lifecycle_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -91,6 +91,90 @@ export class TriggerRouting extends Message<TriggerRouting> {
 }
 
 /**
+ * @generated from message apiService.SipmFeb
+ */
+export class SipmFeb extends Message<SipmFeb> {
+  /**
+   * Zero-based FEB number, 0..55.
+   *
+   * @generated from field: uint32 feb_id = 1;
+   */
+  febId = 0;
+
+  /**
+   * 16 hex digits. The least significant bit selects channel 0.
+   *
+   * @generated from field: string channel_mask = 2;
+   */
+  channelMask = "";
+
+  constructor(data?: PartialMessage<SipmFeb>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.SipmFeb";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "feb_id", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "channel_mask", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SipmFeb {
+    return new SipmFeb().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SipmFeb {
+    return new SipmFeb().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SipmFeb {
+    return new SipmFeb().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SipmFeb | PlainMessage<SipmFeb> | undefined, b: SipmFeb | PlainMessage<SipmFeb> | undefined): boolean {
+    return proto3.util.equals(SipmFeb, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.SipmReadout
+ */
+export class SipmReadout extends Message<SipmReadout> {
+  /**
+   * @generated from field: repeated apiService.SipmFeb febs = 1;
+   */
+  febs: SipmFeb[] = [];
+
+  constructor(data?: PartialMessage<SipmReadout>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.SipmReadout";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "febs", kind: "message", T: SipmFeb, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SipmReadout {
+    return new SipmReadout().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SipmReadout {
+    return new SipmReadout().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SipmReadout {
+    return new SipmReadout().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SipmReadout | PlainMessage<SipmReadout> | undefined, b: SipmReadout | PlainMessage<SipmReadout> | undefined): boolean {
+    return proto3.util.equals(SipmReadout, a, b);
+  }
+}
+
+/**
  * @generated from message apiService.PrepareRequest
  */
 export class PrepareRequest extends Message<PrepareRequest> {
@@ -111,6 +195,13 @@ export class PrepareRequest extends Message<PrepareRequest> {
    */
   triggerRouting?: TriggerRouting;
 
+  /**
+   * Empty selects no channels. Only omission can select the run mapping.
+   *
+   * @generated from field: apiService.SipmReadout sipm_readout = 4;
+   */
+  sipmReadout?: SipmReadout;
+
   constructor(data?: PartialMessage<PrepareRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -122,6 +213,7 @@ export class PrepareRequest extends Message<PrepareRequest> {
     { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 3, name: "trigger_routing", kind: "message", T: TriggerRouting },
+    { no: 4, name: "sipm_readout", kind: "message", T: SipmReadout },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PrepareRequest {
@@ -301,7 +393,7 @@ export class GetRunRoutingHistoryRequest extends Message<GetRunRoutingHistoryReq
 export class GetRunRoutingHistoryResponse extends Message<GetRunRoutingHistoryResponse> {
   /**
    * At most 20 instances, newest first. Only identity, phase, creation time
-   * and recorded trigger routing are included.
+   * and recorded trigger routing and SiPM readout are included.
    *
    * @generated from field: repeated apiService.Acquisition runs = 1;
    */
@@ -690,6 +782,16 @@ export class Acquisition extends Message<Acquisition> {
    */
   triggerRoutingSource = "";
 
+  /**
+   * @generated from field: apiService.SipmReadout sipm_readout = 15;
+   */
+  sipmReadout?: SipmReadout;
+
+  /**
+   * @generated from field: string sipm_readout_source = 16;
+   */
+  sipmReadoutSource = "";
+
   constructor(data?: PartialMessage<Acquisition>) {
     super();
     proto3.util.initPartial(data, this);
@@ -712,6 +814,8 @@ export class Acquisition extends Message<Acquisition> {
     { no: 12, name: "finished_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 13, name: "trigger_routing", kind: "message", T: TriggerRouting },
     { no: 14, name: "trigger_routing_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 15, name: "sipm_readout", kind: "message", T: SipmReadout },
+    { no: 16, name: "sipm_readout_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Acquisition {

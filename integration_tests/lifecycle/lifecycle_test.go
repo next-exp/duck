@@ -19,6 +19,7 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	"github.com/jmbenlloch/next_duck/rpc/api/apiconnect"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestAcquisitionOwnership(t *testing.T) {
@@ -230,19 +231,19 @@ func TestFrozenConfigurationAndDisabledWriters(t *testing.T) {
 		require.NoError(t, err)
 	}()
 	// Exercise both decoded writers on the second GDC at zero event rate.
-	var secondDecode, noDB, split, writeData bool
+	var secondDecode, noDB, split, writeData, readSiPMs bool
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT decode FROM gdcs WHERE id=2").Scan(&secondDecode))
-	require.NoError(t, db.QueryRowContext(ctx, "SELECT no_db,split_trigger,write_data FROM decoderParams LIMIT 1").Scan(&noDB, &split, &writeData))
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT no_db,split_trigger,write_data,read_sipms FROM decoderParams LIMIT 1").Scan(&noDB, &split, &writeData, &readSiPMs))
 	_, err = db.ExecContext(ctx, "UPDATE gdcs SET decode=1 WHERE id=2")
 	require.NoError(t, err)
 	defer func() {
 		_, err := db.Exec("UPDATE gdcs SET decode=? WHERE id=2", secondDecode)
 		require.NoError(t, err)
 	}()
-	_, err = db.ExecContext(ctx, "UPDATE decoderParams SET no_db=1,split_trigger=1,write_data=1")
+	_, err = db.ExecContext(ctx, "UPDATE decoderParams SET no_db=1,split_trigger=1,write_data=1,read_sipms=1")
 	require.NoError(t, err)
 	defer func() {
-		_, err := db.Exec("UPDATE decoderParams SET no_db=?,split_trigger=?,write_data=?", noDB, split, writeData)
+		_, err := db.Exec("UPDATE decoderParams SET no_db=?,split_trigger=?,write_data=?,read_sipms=?", noDB, split, writeData, readSiPMs)
 		require.NoError(t, err)
 	}()
 	client := apiconnect.NewRunLifecycleV2Client(http.DefaultClient, base+"/daq")
@@ -253,10 +254,26 @@ func TestFrozenConfigurationAndDisabledWriters(t *testing.T) {
 	}
 	idle := snapshot()
 	require.Equal(t, "idle", idle.Phase)
-	op, err := client.PrepareRun(ctx, connect.NewRequest(&pb.PrepareRequest{RequestId: uuid.NewString(), ExpectedIdleRevision: idle.Revision}))
+	// The zero-rate fixture has no channel mapping. The decoding GDC must
+	// acknowledge the canonical layout before the coordinator reports ready.
+	request := &pb.PrepareRequest{
+		RequestId: uuid.NewString(), ExpectedIdleRevision: idle.Revision,
+		TriggerRouting: &pb.TriggerRouting{Trg1Codes: []uint32{1}, Trg2Codes: []uint32{9}},
+		SipmReadout: &pb.SipmReadout{Febs: []*pb.SipmFeb{
+			{FebId: 55, ChannelMask: "800000000000000f"},
+			{FebId: 0, ChannelMask: "0000000000000001"},
+		}},
+	}
+	expected := &pb.SipmReadout{Febs: []*pb.SipmFeb{
+		{FebId: 0, ChannelMask: "0000000000000001"},
+		{FebId: 55, ChannelMask: "800000000000000F"},
+	}}
+	op, err := client.PrepareRun(ctx, connect.NewRequest(request))
 	require.NoError(t, err)
 	var s *pb.ControlSnapshot
 	require.Eventually(t, func() bool { s = snapshot(); return s.ReadyForAcquisition }, 20*time.Second, 100*time.Millisecond)
+	require.Equal(t, "next-daq", s.Current.SipmReadoutSource)
+	require.True(t, proto.Equal(expected, s.Current.SipmReadout))
 	var sawDisabled, sawDecoded bool
 	for _, w := range s.Current.Services {
 		if w.Name == "test_gdc1" {
@@ -281,4 +298,6 @@ func TestFrozenConfigurationAndDisabledWriters(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "failed", run.Msg.Phase)
 	require.Contains(t, run.Msg.Detail, "configuration changed")
+	require.Equal(t, "next-daq", run.Msg.SipmReadoutSource)
+	require.True(t, proto.Equal(expected, run.Msg.SipmReadout))
 }

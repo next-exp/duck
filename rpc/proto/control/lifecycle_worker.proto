@@ -8,6 +8,15 @@ service LifecycleWorkerV2 {
   rpc Release(WorkerCommand) returns (WorkerObservation) {}
 }
 message InspectRequest {}
+// The coordinator supplies a canonical, sorted snapshot. Keep zero masks
+// and distinguish an empty readout from a missing readout.
+message SipmFeb {
+  uint32 feb_id = 1;
+  fixed64 channel_mask = 2;
+}
+message SipmReadout {
+  repeated SipmFeb febs = 1;
+}
 message WorkerCommand {
   string run_instance_id = 1;
   int32 run_number = 2;
@@ -17,6 +26,7 @@ message WorkerCommand {
   // For decoding GDCs, one destination per four-bit trigger code.
   // -1 means unassigned, 0..2 identify the corresponding output stream.
   repeated sint32 trigger_destinations = 5;
+  SipmReadout sipm_readout = 6;
 }
 message WorkerObservation {
   string slot = 1;
@@ -32,4 +42,5 @@ message WorkerObservation {
   repeated string ready_components = 11;
   // Populated only after the GDC has accepted its routing table.
   repeated sint32 trigger_destinations = 12;
+  SipmReadout sipm_readout = 13;
 }

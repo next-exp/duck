@@ -57,6 +57,104 @@ func (*InspectRequest) Descriptor() ([]byte, []int) {
 	return file_lifecycle_worker_proto_rawDescGZIP(), []int{0}
 }
 
+// The coordinator supplies a canonical, sorted snapshot. Keep zero masks
+// and distinguish an empty readout from a missing readout.
+type SipmFeb struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FebId         uint32                 `protobuf:"varint,1,opt,name=feb_id,json=febId,proto3" json:"feb_id,omitempty"`
+	ChannelMask   uint64                 `protobuf:"fixed64,2,opt,name=channel_mask,json=channelMask,proto3" json:"channel_mask,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SipmFeb) Reset() {
+	*x = SipmFeb{}
+	mi := &file_lifecycle_worker_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SipmFeb) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SipmFeb) ProtoMessage() {}
+
+func (x *SipmFeb) ProtoReflect() protoreflect.Message {
+	mi := &file_lifecycle_worker_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SipmFeb.ProtoReflect.Descriptor instead.
+func (*SipmFeb) Descriptor() ([]byte, []int) {
+	return file_lifecycle_worker_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SipmFeb) GetFebId() uint32 {
+	if x != nil {
+		return x.FebId
+	}
+	return 0
+}
+
+func (x *SipmFeb) GetChannelMask() uint64 {
+	if x != nil {
+		return x.ChannelMask
+	}
+	return 0
+}
+
+type SipmReadout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Febs          []*SipmFeb             `protobuf:"bytes,1,rep,name=febs,proto3" json:"febs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SipmReadout) Reset() {
+	*x = SipmReadout{}
+	mi := &file_lifecycle_worker_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SipmReadout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SipmReadout) ProtoMessage() {}
+
+func (x *SipmReadout) ProtoReflect() protoreflect.Message {
+	mi := &file_lifecycle_worker_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SipmReadout.ProtoReflect.Descriptor instead.
+func (*SipmReadout) Descriptor() ([]byte, []int) {
+	return file_lifecycle_worker_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SipmReadout) GetFebs() []*SipmFeb {
+	if x != nil {
+		return x.Febs
+	}
+	return nil
+}
+
 type WorkerCommand struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	RunInstanceId         string                 `protobuf:"bytes,1,opt,name=run_instance_id,json=runInstanceId,proto3" json:"run_instance_id,omitempty"`
@@ -66,14 +164,15 @@ type WorkerCommand struct {
 	Slot string `protobuf:"bytes,4,opt,name=slot,proto3" json:"slot,omitempty"`
 	// For decoding GDCs, one destination per four-bit trigger code.
 	// -1 means unassigned, 0..2 identify the corresponding output stream.
-	TriggerDestinations []int32 `protobuf:"zigzag32,5,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	TriggerDestinations []int32      `protobuf:"zigzag32,5,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	SipmReadout         *SipmReadout `protobuf:"bytes,6,opt,name=sipm_readout,json=sipmReadout,proto3" json:"sipm_readout,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkerCommand) Reset() {
 	*x = WorkerCommand{}
-	mi := &file_lifecycle_worker_proto_msgTypes[1]
+	mi := &file_lifecycle_worker_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -85,7 +184,7 @@ func (x *WorkerCommand) String() string {
 func (*WorkerCommand) ProtoMessage() {}
 
 func (x *WorkerCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_worker_proto_msgTypes[1]
+	mi := &file_lifecycle_worker_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -98,7 +197,7 @@ func (x *WorkerCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerCommand.ProtoReflect.Descriptor instead.
 func (*WorkerCommand) Descriptor() ([]byte, []int) {
-	return file_lifecycle_worker_proto_rawDescGZIP(), []int{1}
+	return file_lifecycle_worker_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WorkerCommand) GetRunInstanceId() string {
@@ -136,6 +235,13 @@ func (x *WorkerCommand) GetTriggerDestinations() []int32 {
 	return nil
 }
 
+func (x *WorkerCommand) GetSipmReadout() *SipmReadout {
+	if x != nil {
+		return x.SipmReadout
+	}
+	return nil
+}
+
 type WorkerObservation struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Slot                  string                 `protobuf:"bytes,1,opt,name=slot,proto3" json:"slot,omitempty"`
@@ -150,14 +256,15 @@ type WorkerObservation struct {
 	Errors                int64                  `protobuf:"varint,10,opt,name=errors,proto3" json:"errors,omitempty"`
 	ReadyComponents       []string               `protobuf:"bytes,11,rep,name=ready_components,json=readyComponents,proto3" json:"ready_components,omitempty"`
 	// Populated only after the GDC has accepted its routing table.
-	TriggerDestinations []int32 `protobuf:"zigzag32,12,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	TriggerDestinations []int32      `protobuf:"zigzag32,12,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	SipmReadout         *SipmReadout `protobuf:"bytes,13,opt,name=sipm_readout,json=sipmReadout,proto3" json:"sipm_readout,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkerObservation) Reset() {
 	*x = WorkerObservation{}
-	mi := &file_lifecycle_worker_proto_msgTypes[2]
+	mi := &file_lifecycle_worker_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -169,7 +276,7 @@ func (x *WorkerObservation) String() string {
 func (*WorkerObservation) ProtoMessage() {}
 
 func (x *WorkerObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_lifecycle_worker_proto_msgTypes[2]
+	mi := &file_lifecycle_worker_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -182,7 +289,7 @@ func (x *WorkerObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkerObservation.ProtoReflect.Descriptor instead.
 func (*WorkerObservation) Descriptor() ([]byte, []int) {
-	return file_lifecycle_worker_proto_rawDescGZIP(), []int{2}
+	return file_lifecycle_worker_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WorkerObservation) GetSlot() string {
@@ -269,20 +376,33 @@ func (x *WorkerObservation) GetTriggerDestinations() []int32 {
 	return nil
 }
 
+func (x *WorkerObservation) GetSipmReadout() *SipmReadout {
+	if x != nil {
+		return x.SipmReadout
+	}
+	return nil
+}
+
 var File_lifecycle_worker_proto protoreflect.FileDescriptor
 
 const file_lifecycle_worker_proto_rawDesc = "" +
 	"\n" +
 	"\x16lifecycle_worker.proto\x12\n" +
 	"rpcControl\"\x10\n" +
-	"\x0eInspectRequest\"\xd4\x01\n" +
+	"\x0eInspectRequest\"C\n" +
+	"\aSipmFeb\x12\x15\n" +
+	"\x06feb_id\x18\x01 \x01(\rR\x05febId\x12!\n" +
+	"\fchannel_mask\x18\x02 \x01(\x06R\vchannelMask\"6\n" +
+	"\vSipmReadout\x12'\n" +
+	"\x04febs\x18\x01 \x03(\v2\x13.rpcControl.SipmFebR\x04febs\"\x90\x02\n" +
 	"\rWorkerCommand\x12&\n" +
 	"\x0frun_instance_id\x18\x01 \x01(\tR\rrunInstanceId\x12\x1d\n" +
 	"\n" +
 	"run_number\x18\x02 \x01(\x05R\trunNumber\x125\n" +
 	"\x16configuration_revision\x18\x03 \x01(\tR\x15configurationRevision\x12\x12\n" +
 	"\x04slot\x18\x04 \x01(\tR\x04slot\x121\n" +
-	"\x14trigger_destinations\x18\x05 \x03(\x11R\x13triggerDestinations\"\x80\x03\n" +
+	"\x14trigger_destinations\x18\x05 \x03(\x11R\x13triggerDestinations\x12:\n" +
+	"\fsipm_readout\x18\x06 \x01(\v2\x17.rpcControl.SipmReadoutR\vsipmReadout\"\xbc\x03\n" +
 	"\x11WorkerObservation\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\tR\x04slot\x12&\n" +
 	"\x0frun_instance_id\x18\x02 \x01(\tR\rrunInstanceId\x125\n" +
@@ -296,7 +416,8 @@ const file_lifecycle_worker_proto_rawDesc = "" +
 	"\x06errors\x18\n" +
 	" \x01(\x03R\x06errors\x12)\n" +
 	"\x10ready_components\x18\v \x03(\tR\x0freadyComponents\x121\n" +
-	"\x14trigger_destinations\x18\f \x03(\x11R\x13triggerDestinations2\xe9\x01\n" +
+	"\x14trigger_destinations\x18\f \x03(\x11R\x13triggerDestinations\x12:\n" +
+	"\fsipm_readout\x18\r \x01(\v2\x17.rpcControl.SipmReadoutR\vsipmReadout2\xe9\x01\n" +
 	"\x11LifecycleWorkerV2\x12F\n" +
 	"\aInspect\x12\x1a.rpcControl.InspectRequest\x1a\x1d.rpcControl.WorkerObservation\"\x00\x12E\n" +
 	"\aPrepare\x12\x19.rpcControl.WorkerCommand\x1a\x1d.rpcControl.WorkerObservation\"\x00\x12E\n" +
@@ -314,24 +435,29 @@ func file_lifecycle_worker_proto_rawDescGZIP() []byte {
 	return file_lifecycle_worker_proto_rawDescData
 }
 
-var file_lifecycle_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_lifecycle_worker_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_lifecycle_worker_proto_goTypes = []any{
 	(*InspectRequest)(nil),    // 0: rpcControl.InspectRequest
-	(*WorkerCommand)(nil),     // 1: rpcControl.WorkerCommand
-	(*WorkerObservation)(nil), // 2: rpcControl.WorkerObservation
+	(*SipmFeb)(nil),           // 1: rpcControl.SipmFeb
+	(*SipmReadout)(nil),       // 2: rpcControl.SipmReadout
+	(*WorkerCommand)(nil),     // 3: rpcControl.WorkerCommand
+	(*WorkerObservation)(nil), // 4: rpcControl.WorkerObservation
 }
 var file_lifecycle_worker_proto_depIdxs = []int32{
-	0, // 0: rpcControl.LifecycleWorkerV2.Inspect:input_type -> rpcControl.InspectRequest
-	1, // 1: rpcControl.LifecycleWorkerV2.Prepare:input_type -> rpcControl.WorkerCommand
-	1, // 2: rpcControl.LifecycleWorkerV2.Release:input_type -> rpcControl.WorkerCommand
-	2, // 3: rpcControl.LifecycleWorkerV2.Inspect:output_type -> rpcControl.WorkerObservation
-	2, // 4: rpcControl.LifecycleWorkerV2.Prepare:output_type -> rpcControl.WorkerObservation
-	2, // 5: rpcControl.LifecycleWorkerV2.Release:output_type -> rpcControl.WorkerObservation
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: rpcControl.SipmReadout.febs:type_name -> rpcControl.SipmFeb
+	2, // 1: rpcControl.WorkerCommand.sipm_readout:type_name -> rpcControl.SipmReadout
+	2, // 2: rpcControl.WorkerObservation.sipm_readout:type_name -> rpcControl.SipmReadout
+	0, // 3: rpcControl.LifecycleWorkerV2.Inspect:input_type -> rpcControl.InspectRequest
+	3, // 4: rpcControl.LifecycleWorkerV2.Prepare:input_type -> rpcControl.WorkerCommand
+	3, // 5: rpcControl.LifecycleWorkerV2.Release:input_type -> rpcControl.WorkerCommand
+	4, // 6: rpcControl.LifecycleWorkerV2.Inspect:output_type -> rpcControl.WorkerObservation
+	4, // 7: rpcControl.LifecycleWorkerV2.Prepare:output_type -> rpcControl.WorkerObservation
+	4, // 8: rpcControl.LifecycleWorkerV2.Release:output_type -> rpcControl.WorkerObservation
+	6, // [6:9] is the sub-list for method output_type
+	3, // [3:6] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_lifecycle_worker_proto_init() }
@@ -345,7 +471,7 @@ func file_lifecycle_worker_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lifecycle_worker_proto_rawDesc), len(file_lifecycle_worker_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

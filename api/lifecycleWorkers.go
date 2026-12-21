@@ -20,6 +20,7 @@ import (
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	worker "github.com/jmbenlloch/next_duck/rpc/control"
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -50,8 +51,14 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	var err error
 	// Inspect must also verify the accepted table at handoff and throughout
 	// acquisition. Idle inventory checks and releases have no routing requirement.
-	if method != "release" && r.Run.TriggerRouting != nil && slices.Contains(expected.Requirements, duck.GDCDecoder) {
-		cmd.Msg.TriggerDestinations, err = duck.CompileTriggerRouting(r.Run.TriggerRouting)
+	if method != "release" && slices.Contains(expected.Requirements, duck.GDCDecoder) {
+		if r.Run.TriggerRouting != nil {
+			cmd.Msg.TriggerDestinations, err = duck.CompileTriggerRouting(r.Run.TriggerRouting)
+			if err != nil {
+				return workerResult{err: err}
+			}
+		}
+		cmd.Msg.SipmReadout, err = duck.CompileSipmReadout(r.Run.SipmReadout)
 		if err != nil {
 			return workerResult{err: err}
 		}
@@ -72,6 +79,9 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	}
 	if reply.Msg.State == "RUNNING" && cmd.Msg.TriggerDestinations != nil && !slices.Equal(reply.Msg.TriggerDestinations, cmd.Msg.TriggerDestinations) {
 		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger routing", expected.Name)}
+	}
+	if reply.Msg.State == "RUNNING" && cmd.Msg.SipmReadout != nil && !proto.Equal(cmd.Msg.SipmReadout, reply.Msg.SipmReadout) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved SiPM readout", expected.Name)}
 	}
 	return workerResult{obs: reply.Msg}
 }
