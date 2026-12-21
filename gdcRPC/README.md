@@ -97,18 +97,32 @@ Online decoding and HDF5 writing:
 
 #### Decoder Setup
 
-```go
-// Configuration from context
-type DecoderConfig struct {
-    WriteData    bool   // Enable HDF5 writing
-    NWorkers     int    // Number of decoder workers per trigger type
-    BufferSize   int    // Event buffer size
-    Calibrations string // Calibration data source
-}
+On DEMO, HDDemo and NEXT100, `gdcs.decode` enables online decoding for a
+worker. When enabled, the GDC passes `decoderParams` to `decoder_go` and
+loads the decoder database for the current run before confirming readiness.
+This also applies when `decoderParams.write_data=0` disables HDF5 output.
+The DUCK configuration database and the decoder database serve separate purposes.
 
-// Connects to database and loads calibration data
-setupDecoder()
-```
+`decoderParams.no_db` is the decoder's HDF5 mapping and ordering flag.
+
+| `no_db` | Channel selection and order | Sensor IDs in HDF5 |
+|---|---|---|
+| 0 | Use the run's electronics-to-sensor mapping and order by sensor ID | Mapped sensor IDs |
+| 1 | Order the observed channels by electronics ID | −1 (unassigned) |
+
+Both modes require the run's `HuffmanCodesPmt` and `HuffmanCodesSipm`
+tables for compressed data and `FecElecIDBase` for PMT and fiber electronics
+IDs. The pinned decoder also queries `ChannelMapping` joined to
+`ChannelPosition` in both modes. Keep all five tables readable. No
+detector-specific environment setting is required. Changing `no_db`
+can change the shape and order of waveform and trigger datasets.
+
+Connection and lookup errors fail preparation. A successful query may still
+return an empty or incomplete set of rows for the run.
+
+After a test run with known events, check `gdc_decoder_error_count` and
+read back `/Run/events` and the waveforms in each output file. GDC event
+counts can include events that decoding discarded.
 
 #### Event Decoding (`decodeEvent()`)
 

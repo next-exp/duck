@@ -160,7 +160,16 @@ Tests system resilience:
 ### Database Fixtures
 
 - `integration_tests/fixtures/database/integration_seed.sql` - Test data for integration tests
-- `database/db.sql` - Main database schema
+- `database/schema.sql` - Main database schema
+
+The optional live lifecycle tests use `DUCK_LIFECYCLE_FIXTURE_URL` and
+`DUCK_LIFECYCLE_FIXTURE_DSN` for an isolated, writable zero-rate deployment.
+Start the two test GDCs and two LDCs with the integration seed and point
+`decoderParams` at a readable decoder database, such as the NEXT100
+[replay fixture](../docker/e2e/mysql/decoder/). Load the mapping and both
+Huffman tables before `decoder-lookups.sql`. The writer test uses electronics
+ID order and still needs these tables. The failure test temporarily sets an
+absent database name for both channel orders and restores the original settings.
 
 ### Configuration Files
 

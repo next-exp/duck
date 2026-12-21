@@ -67,13 +67,13 @@ func CreateMinimalDecoderConfig() duck.DecoderConfiguration {
 		ReadSiPMs:    false,
 		ReadTrigger:  false,
 		ReadFibers:   false,
-		NoDB:        true,
-		Discard:     false,
-		Host:        "",
-		User:        "",
-		Passwd:      "",
-		DBName:      "",
-		UseBlosc:    false,
+		NoDB:         true,
+		Discard:      false,
+		Host:         "",
+		User:         "",
+		Passwd:       "",
+		DBName:       "",
+		UseBlosc:     false,
 	}
 }
 
@@ -88,14 +88,10 @@ func CreateTestDecoderConfigWithDB(host, user, passwd, dbname string) duck.Decod
 	return config
 }
 
-// CreateTestDecoderConfigNoDB creates a decoder config without database (NoDB=true)
+// CreateTestDecoderConfigNoDB requests electronics-ID order with normal decoder lookups.
 func CreateTestDecoderConfigNoDB() duck.DecoderConfiguration {
 	config := CreateTestDecoderConfig()
 	config.NoDB = true
-	config.Host = ""
-	config.User = ""
-	config.Passwd = ""
-	config.DBName = ""
 	return config
 }
 

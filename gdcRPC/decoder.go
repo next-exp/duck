@@ -94,9 +94,8 @@ func setupDecoder(s *server, runNumber int) error {
 	}
 	decoder.SetConfiguration(configuration)
 
-	if configuration.NoDB {
-		return nil
-	}
+	// NoDB selects HDF5 channel ordering in decoder_go. Decoding always
+	// needs the current run's FEC electronics bases and Huffman tables.
 	dbConn, err := decoder.ConnectToDatabase(configuration.User, configuration.Passwd, configuration.Host, configuration.DBName)
 	if err != nil {
 		message := fmt.Errorf("error connection to database: %w", err)

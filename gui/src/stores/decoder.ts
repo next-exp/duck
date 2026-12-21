@@ -15,7 +15,6 @@ export const useDecoderStore = defineStore('decoder', () => {
         decoderConfig.value = response.configuration
       }
       errorDecoder.value = ""
-      console.log(response)
     } catch (error: any) {
       console.log(error)
       errorDecoder.value = error.message

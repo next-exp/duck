@@ -191,14 +191,14 @@ describe('Decoder Store Tests', () => {
       expect(store.decoderConfig.noDb).toBe(false)
     })
 
-    it('should handle noDb mode configuration', async () => {
+    it('keeps decoder connection settings in electronics ID order with output disabled', async () => {
       const noDbConfig = {
         noDb: true,
         writeData: false,
-        host: '',
-        user: '',
-        password: '',
-        dbName: ''
+        host: 'decoder.test',
+        user: 'reader',
+        password: 'fixture',
+        dbName: 'calibration'
       }
 
       mockDuckApiClient.getDecoderConfiguration.mockResolvedValue(createMockConnectRPCResponse({ configuration: noDbConfig }))
@@ -206,12 +206,7 @@ describe('Decoder Store Tests', () => {
       const store = useDecoderStore()
       await store.getDecoderConfig()
 
-      expect(store.decoderConfig.noDb).toBe(true)
-      expect(store.decoderConfig.writeData).toBe(false)
-      expect(store.decoderConfig.host).toBe('')
-      expect(store.decoderConfig.user).toBe('')
-      expect(store.decoderConfig.password).toBe('')
-      expect(store.decoderConfig.dbName).toBe('')
+      expect(store.decoderConfig).toMatchObject(noDbConfig)
     })
   })
 

@@ -339,9 +339,10 @@ onMounted(() => {
 
               <div class="form-control mx-2">
                 <label class="label" :for="`decoder-no-db`">
-                  <span class="label-text">No DB</span>
+                  <span class="label-text">Order by electronics ID</span>
                 </label>
-                <input type="checkbox" v-model="no_db" :id="`decoder-no-db`" class="checkbox checkbox-md" />
+                <input type="checkbox" v-model="no_db" :id="`decoder-no-db`" class="checkbox checkbox-md"
+                  aria-describedby="decoder-order-help" />
                 <div v-if="showErrors" class="text-red-600">{{ errors['no_db'] }}</div>
               </div>
 
@@ -369,6 +370,11 @@ onMounted(() => {
                 <div v-if="showErrors" class="text-red-600">{{ errors['use_blosc'] }}</div>
               </div>
             </div>
+            <p id="decoder-order-help" class="mx-2 text-sm">
+              When checked, HDF5 stores observed channels in electronics ID order with sensor ID −1.
+              When unchecked, the decoder maps channels to sensor IDs and sorts by sensor ID.
+              Both modes require the decoder database for FEC bases and Huffman codes.
+            </p>
           </div>
         </div>
 

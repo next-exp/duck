@@ -132,7 +132,6 @@ func TestStartupFailuresWithLiveWorkers(t *testing.T) {
 	for _, failure := range []struct{ name, read, inject, restore, worker string }{
 		{"writer", "SELECT datapath FROM gdcs WHERE id=1", "UPDATE gdcs SET datapath='/dev/null/unwritable' WHERE id=1", "UPDATE gdcs SET datapath=? WHERE id=1", "test_gdc1"},
 		{"input socket", "SELECT host_ip FROM equipments WHERE id=1", "UPDATE equipments SET host_ip='192.0.2.1' WHERE id=1", "UPDATE equipments SET host_ip=? WHERE id=1", "test_ldc1"},
-		{"decoder database", "SELECT decode FROM gdcs WHERE id=1", "UPDATE gdcs SET decode=1 WHERE id=1", "UPDATE gdcs SET decode=? WHERE id=1", "test_gdc1"},
 	} {
 		t.Run(failure.name, func(t *testing.T) {
 			var original string
@@ -143,6 +142,34 @@ func TestStartupFailuresWithLiveWorkers(t *testing.T) {
 			assertStartupFailure(t, ctx, base, failure.worker)
 		})
 	}
+	t.Run("decoder database", func(t *testing.T) {
+		// The zero-rate fixture has a working decoder database for the writer
+		// test below. Explicitly break the lookup for each channel order.
+		var decode, noDB bool
+		var dbName string
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT decode FROM gdcs WHERE id=1").Scan(&decode))
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT db_name, no_db FROM decoderParams LIMIT 1").Scan(&dbName, &noDB))
+		_, err := db.ExecContext(ctx, "UPDATE gdcs SET decode=1 WHERE id=1")
+		require.NoError(t, err)
+		defer func() {
+			_, err := db.Exec("UPDATE gdcs SET decode=? WHERE id=1", decode)
+			require.NoError(t, err)
+		}()
+		defer func() {
+			_, err := db.Exec("UPDATE decoderParams SET db_name=?, no_db=?", dbName, noDB)
+			require.NoError(t, err)
+		}()
+		for _, order := range []struct {
+			name string
+			noDB bool
+		}{{"sensor IDs", false}, {"electronics IDs", true}} {
+			t.Run(order.name, func(t *testing.T) {
+				_, err := db.ExecContext(ctx, "UPDATE decoderParams SET db_name='missing_decoder_fixture', no_db=?", order.noDB)
+				require.NoError(t, err)
+				assertStartupFailure(t, ctx, base, "test_gdc1")
+			})
+		}
+	})
 }
 
 func assertStartupFailure(t *testing.T, ctx context.Context, base, worker string) {
