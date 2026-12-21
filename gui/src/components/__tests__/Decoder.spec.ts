@@ -200,10 +200,19 @@ describe('Decoder Component', () => {
       expect(checkbox.attributes('type')).toBe('checkbox')
     })
 
-    it('should render no DB checkbox', () => {
+    it('submits electronics ID order with the decoder connection intact', async () => {
+      decoderStore.decoderConfig = { ...mockDecoderConfig }
+      await flushPromises()
       const checkbox = wrapper.find('#decoder-no-db')
-      expect(checkbox.exists()).toBe(true)
-      expect(checkbox.attributes('type')).toBe('checkbox')
+      await checkbox.setChecked(true)
+      expect(wrapper.get('#decoder-order-help').text()).toContain('Both modes require the decoder database')
+      for (const field of ['host', 'user', 'password', 'name']) {
+        expect(wrapper.get('#decoder-db-' + field).attributes('disabled')).toBeUndefined()
+      }
+      await wrapper.vm.onSubmit()
+      expect(mockDuckApiClient.updateDecoderConfiguration).toHaveBeenCalledWith({
+        configuration: expect.objectContaining({ ...mockDecoderConfig, noDb: true })
+      })
     })
 
     it('should render discard checkbox', () => {
@@ -506,7 +515,7 @@ describe('Decoder Component', () => {
       expect(labelTexts).toContain('Read SiPMs')
       expect(labelTexts).toContain('Read Trigger')
       expect(labelTexts).toContain('Split trigger')
-      expect(labelTexts).toContain('No DB')
+      expect(labelTexts).toContain('Order by electronics ID')
       expect(labelTexts).toContain('Discard errors')
       expect(labelTexts).toContain('Write data')
       expect(labelTexts).toContain('Use blosc')

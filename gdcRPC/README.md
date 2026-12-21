@@ -97,29 +97,28 @@ Online decoding and HDF5 writing:
 
 #### Decoder Setup
 
-```go
-// Configuration from context
-type DecoderConfig struct {
-    WriteData    bool   // Enable HDF5 writing
-    NWorkers     int    // Number of decoder workers per trigger type
-    BufferSize   int    // Event buffer size
-    Calibrations string // Calibration data source
-}
+On DEMO, HDDemo and NEXT100, `gdcs.decode` enables online decoding for a
+worker. When enabled, the GDC passes `decoderParams` to `decoder_go` and
+loads the decoder database for the current run before confirming readiness.
+This also applies when `decoderParams.write_data=0` disables HDF5 output.
+The DUCK configuration database and the decoder database serve separate purposes.
 
-setupDecoder()
-```
+`decoderParams.no_db` is the decoder's HDF5 mapping and ordering flag.
 
-HDDemo uses `decoderParams.no_db=1` to write the observed channels in
-electronics ID order. Its decoder still needs the run's FEC mapping and
-Huffman tables. Set `DUCK_LOAD_DECODER_DB=1` in the environment of **each
-HDDemo GDC** and keep `no_db=1`. A database connection or lookup error
-then prevents the GDC from reporting ready.
+| `no_db` | Channel selection and order | Sensor IDs in HDF5 |
+|---|---|---|
+| 0 | Use the run's electronics-to-sensor mapping and order by sensor ID | Mapped sensor IDs |
+| 1 | Order the observed channels by electronics ID | −1 (unassigned) |
 
-| `no_db` | `DUCK_LOAD_DECODER_DB` | Load decoder tables | HDF5 channel order |
-|---|---|---|---|
-| 0 | Any | Yes | Sensor ID |
-| 1 | Unset or any value except `1` | No | Electronics ID |
-| 1 | `1` | Yes | Electronics ID |
+Both modes require the run's `HuffmanCodesPmt` and `HuffmanCodesSipm`
+tables for compressed data and `FecElecIDBase` for PMT and fiber electronics
+IDs. The pinned decoder also queries `ChannelMapping` joined to
+`ChannelPosition` in both modes. Keep all five tables readable. No
+detector-specific environment setting is required. Changing `no_db`
+can change the shape and order of waveform and trigger datasets.
+
+Connection and lookup errors fail preparation. A successful query may still
+return an empty or incomplete set of rows for the run.
 
 After a test run with known events, check `gdc_decoder_error_count` and
 read back `/Run/events` and the waveforms in each output file. GDC event

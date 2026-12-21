@@ -179,56 +179,34 @@ func TestParseDecoderConfiguration_MissingConfig_ReturnsError(t *testing.T) {
 	assert.Equal(t, decoder.Configuration{}, config)
 }
 
-func TestSetupDecoderDatabaseLoading(t *testing.T) {
+func TestSetupDecoderRequiresDatabaseForBothChannelOrders(t *testing.T) {
 	previous := decoder.GetConfiguration()
 	t.Cleanup(func() { decoder.SetConfiguration(previous) })
 
 	for _, tc := range []struct {
-		name     string
-		noDB     bool
-		override string
-		wantLoad bool
+		name      string
+		noDB      bool
+		writeData bool
 	}{
-		{"database ordered", false, "", true},
-		{"database free", true, "", false},
-		{"override disabled", true, "0", false},
-		{"HDDemo electronics ordered with lookups", true, "1", true},
+		{"sensor IDs", false, true},
+		{"electronics IDs", true, true},
+		{"sensor IDs with output disabled", false, false},
+		{"electronics IDs with output disabled", true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("DUCK_LOAD_DECODER_DB", tc.override)
 			s := createTestServerForDecoder(t)
 			defer s.cancelCtx()
 			cfg := testhelpers.CreateTestDecoderConfig()
 			cfg.NoDB = tc.noDB
+			cfg.WriteData = tc.writeData
 			// An invalid URL escape makes the MySQL driver reject the DSN before dialing.
 			cfg.DBName = "%zz"
 			s.ctx = context.WithValue(s.ctx, "decoderConfig", cfg)
 
-			err := setupDecoder(s, 123)
-			if tc.wantLoad {
-				require.ErrorContains(t, err, "error connection to database")
-			} else {
-				require.NoError(t, err)
-			}
+			require.ErrorContains(t, setupDecoder(s, 123), "error connection to database")
 			require.Equal(t, tc.noDB, decoder.GetConfiguration().NoDB, "preserve writer ordering")
 		})
 	}
-}
-
-// TestSetupDecoder_WithMockDB tests setupDecoder with mock database configuration
-func TestSetupDecoder_WithMockDB(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping HDF5 test in short mode")
-	}
-
-	// This test would require a real database connection
-	// For now, we just test that the function doesn't panic with valid config
-	s := createTestServerForDecoder(t)
-
-	// Act & Assert - should not panic
-	assert.NotPanics(t, func() {
-		setupDecoder(s, 123)
-	})
 }
 
 // TestDecoderJob_WithRealConfig tests DecoderJob structure with real decoder config
@@ -364,54 +342,20 @@ func TestParseDecoderConfiguration_SplitTriggerMode(t *testing.T) {
 	assert.Equal(t, 2, config.TrgCode2)
 }
 
-// TestParseDecoderConfiguration_NoDBMode tests NoDB configuration mode
-func TestParseDecoderConfiguration_NoDBMode(t *testing.T) {
-	if testing.Short() {
-		t.Skip("Skipping HDF5 test in short mode")
-	}
-
-	gdcConfig := testhelpers.NewTestGDCConfiguration(1, "gdc1")
+func TestElectronicsOrderKeepsDecoderConnection(t *testing.T) {
+	s := createTestServerForDecoder(t)
+	defer s.cancelCtx()
 	decoderConfig := testhelpers.CreateTestDecoderConfigNoDB()
-
-	ctx := testhelpers.NewMockContextBuilder().
-		WithRunNumber(123).
-		WithGDCConfiguration(&gdcConfig).
-		WithExperiment("next100").
-		WithWriteOutput(false).
-		WithDecode(false).
-		WithNGDCs(1).
-		WithDecoderConfig(decoderConfig).
-		WithMaxFilesize(100000000).
-		WithWriterChBufferSize(10).
-		WithDecoderChBufferSize(10).
-		WithMetricsChBufferSize(10).
-		WithDecoderWorkers(1).
-		Build()
-
-	ctx, cancel := context.WithCancel(ctx)
-	ctx = context.WithValue(ctx, "cancelCtx", cancel)
-
-	s := &server{
-		ctx:            ctx,
-		cancelCtx:      cancel,
-		configFilename: "test_config.yml",
-		serverName:     "test_server",
-		state:          duck.RUNNING,
-		logger:         duck.NewDuckLogger("", nil, 0),
-		metrics:        NewMetricsRegistry(),
-	}
-	defer cancel()
-
-	// Act
+	s.ctx = context.WithValue(s.ctx, "decoderConfig", decoderConfig)
 	config, err := parseDecoderConfiguration(s)
 
 	// Assert
 	require.NoError(t, err)
 	assert.True(t, config.NoDB)
-	assert.Empty(t, config.Host)
-	assert.Empty(t, config.User)
-	assert.Empty(t, config.Passwd)
-	assert.Empty(t, config.DBName)
+	assert.Equal(t, decoderConfig.Host, config.Host)
+	assert.Equal(t, decoderConfig.User, config.User)
+	assert.Equal(t, decoderConfig.Passwd, config.Passwd)
+	assert.Equal(t, decoderConfig.DBName, config.DBName)
 }
 
 // TestDecoderIntegration_EndToEnd tests end-to-end decoder integration

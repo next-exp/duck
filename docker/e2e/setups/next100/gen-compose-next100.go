@@ -112,6 +112,7 @@ func copyCommonInitFilesNext100() {
 		{"ChannelMapping.sql", "05-ChannelMapping.sql"},
 		{"HuffmanCodesPmt.sql", "06-HuffmanCodesPmt.sql"},
 		{"HuffmanCodesSipm.sql", "07-HuffmanCodesSipm.sql"},
+		{"decoder-lookups.sql", "08-decoder-lookups.sql"},
 	}
 	for _, f := range decoderFiles {
 		src := filepath.Join(next100DecoderDir, f.src)

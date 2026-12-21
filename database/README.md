@@ -83,18 +83,12 @@ System-wide DAQ configuration parameters.
 
 #### `decoderParams` - Event Decoder Settings
 
-```sql
-CREATE TABLE decoderParams (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    triggerCode INT NOT NULL,
-    pmtFlag BOOLEAN DEFAULT true,
-    sipmFlag BOOLEAN DEFAULT true,
-    compressionLevel INT DEFAULT 5,
-    -- Additional decoder parameters
-);
-```
-
-Configuration for the event decoder.
+The [decoder settings](schema.sql) include input selection, trigger codes,
+the decoder database connection, HDF5 output settings and compression.
+`no_db` selects the decoder's HDF5 channel order. Use `1` for observed
+electronics IDs with sensor ID −1 or `0` for mapped sensor IDs.
+Whenever `gdcs.decode` is enabled, both modes require the
+[run-specific decoder tables](../gdcRPC/README.md#decoder-setup).
 
 #### `testDeviceParams` / `simulatorParams` - Test Device Settings
 
