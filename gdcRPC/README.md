@@ -105,35 +105,30 @@ The DUCK configuration database and the decoder database serve separate purposes
 | `no_db` | Channel selection and order | Sensor IDs in HDF5 |
 |---|---|---|
 | 0 | Use the run's electronics-to-sensor mapping and order by sensor ID | Mapped sensor IDs |
-| 1 | Order channels by electronics ID, with fixed SiPM rows for the run | −1 (unassigned) |
+| 1 | Order channels by electronics ID | −1 (unassigned) |
 
 Both modes require the run's `HuffmanCodesPmt` and `HuffmanCodesSipm`
 tables for compressed data and `FecElecIDBase` for PMT and fiber electronics
-IDs. The pinned decoder also queries `ChannelMapping` joined to
-`ChannelPosition` in both modes. Keep all five tables readable. No
-detector-specific environment setting is required. Changing `no_db`
-can change the shape and order of waveform and trigger datasets.
-
-Connection and lookup errors fail preparation.
+IDs. Only sensor ordering reads `ChannelMapping` and `ChannelPosition`.
+Connection and lookup errors for required tables fail preparation.
 
 #### SiPM readout and zero suppression
 
-Every decoding GDC validates and confirms the run's `sipmReadout` selection.
-When `no_db=1`, `read_sipms=1` and `write_data=1`, the worker fixes the
-SiPM rows before reporting readiness. The same selection applies to every
-trigger stream and file rotation. Sensor-ordered output keeps its database
-ordering.
+Every decoding GDC confirms any explicit `sipmReadout` selection before
+readiness. Sensor ordering keeps the run database mapping. With `no_db=1`,
+`read_sipms=1` and `write_data=1`, the following rules apply.
 
-- A supplied FEB mask selects channels by bit, with bit 0 selecting channel
-  0. Rows are sorted by electronics ID, `(febId + 1) * 1000 + channel`.
-- An explicitly empty selection or all-zero masks disable SiPM rows.
-- For standalone starts the coordinator checks [the saved layout](../rpc/README.md#standalone-starts)
-  in `DUCK_SIPM_READOUT_FILE` first, then the run mapping if no file is configured.
-  A GDC receiving no layout from a legacy coordinator uses its own run mapping.
-  An empty mapping, repeated sensor IDs, invalid electronics IDs or fewer than
-  64 channels on a mapped FEB fail preparation.
+- With an explicit layout, bit 0 selects channel 0 of each FEB. Rows follow
+  electronics ID order, `(febId + 1) * 1000 + channel`. The selection applies
+  to every stream and rotated file. Empty selections and all-zero masks
+  disable SiPM rows.
+- Without a layout, standalone runs can start and write unsuppressed SiPM
+  data. The first event in each file determines the row order. A change of
+  channel IDs or sample count fails the write. A zero-suppressed SiPM event
+  also fails the write before any append, stops acquisition and leaves
+  the file incomplete. Start through NEXT DAQ to supply a layout for these events.
 
-Suppressed channels are zero-filled. Even when the first event is fully
+With a fixed layout, suppressed channels are zero-filled. Even when the first event is fully
 suppressed, the paired SiPM links provide the waveform length. The decoder
 flags an incomplete link pair as an event error, and the GDC discards that
 event and counts it. A waveform outside the selection, or an event missing

@@ -134,8 +134,11 @@ func newRunRecord(ctx context.Context, tx *sql.Tx, request string, options *pb.P
 	if err = freezeTriggerRouting(r.Run, c.Decoder, options.TriggerRouting); err != nil {
 		return nil, err
 	}
-	if err = freezeSipmReadout(ctx, r.Run, c, options.SipmReadout); err != nil {
-		return nil, err
+	// Standalone runs can write unsuppressed SiPM events without a layout.
+	// Only the decoder can tell from the event header if one is needed.
+	if options.SipmReadout != nil {
+		r.Run.SipmReadout = options.SipmReadout
+		r.Run.SipmReadoutSource = routingRequest
 	}
 	if err = checkAvailableWorkers(ctx, r); err != nil {
 		return nil, err

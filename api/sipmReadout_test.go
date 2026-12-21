@@ -3,9 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -16,7 +13,6 @@ import (
 	worker "github.com/jmbenlloch/next_duck/rpc/control"
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/protobuf/proto"
 )
 
 func TestPrepareSipmReadoutInvalid(t *testing.T) {
@@ -30,95 +26,6 @@ func TestPrepareSipmReadoutInvalid(t *testing.T) {
 	}
 }
 
-func TestSipmReadoutFreeze(t *testing.T) {
-	t.Setenv(sipmFileEnv, "")
-	c := duck.Configuration{GDCs: []duck.GDCConfiguration{{Enabled: true, Decode: true}}, Decoder: duck.DecoderConfiguration{ReadSiPMs: true, WriteData: true, NoDB: true}}
-	run := &pb.Acquisition{RunNumber: 42}
-	require.ErrorContains(t, freezeSipmReadout(t.Context(), run, c, nil), "mapping database")
-	require.NoError(t, freezeSipmReadout(t.Context(), run, c, &pb.SipmReadout{}))
-	require.NotNil(t, run.SipmReadout)
-	require.Equal(t, routingRequest, run.SipmReadoutSource)
-	for _, skip := range []func(*duck.Configuration){
-		func(c *duck.Configuration) { c.Decoder.ReadSiPMs = false },
-		func(c *duck.Configuration) { c.Decoder.WriteData = false },
-		func(c *duck.Configuration) { c.Decoder.NoDB = false },
-		func(c *duck.Configuration) { c.GDCs = nil },
-		func(c *duck.Configuration) { c.GDCs = []duck.GDCConfiguration{{Decode: true}, {Enabled: true}} },
-	} {
-		run = &pb.Acquisition{RunNumber: 42}
-		copy := c
-		skip(&copy)
-		require.NoError(t, freezeSipmReadout(t.Context(), run, copy, nil))
-		require.Nil(t, run.SipmReadout)
-		require.Empty(t, run.SipmReadoutSource)
-	}
-}
-
-func TestSavedSipmReadout(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "febs.json")
-	t.Setenv(sipmFileEnv, path)
-	c := duck.Configuration{GDCs: []duck.GDCConfiguration{{Enabled: true, Decode: true}}, Decoder: duck.DecoderConfiguration{ReadSiPMs: true, WriteData: true, NoDB: true}}
-	run := &pb.Acquisition{RunNumber: 616}
-	require.ErrorContains(t, freezeSipmReadout(t.Context(), run, c, nil), sipmFileEnv)
-	const valid = `{"febs":[{"febId":12,"channelMask":"800000000000000a"},{"febId":0,"channelMask":"0000000000000000"}]}`
-	for _, invalid := range []string{
-		"{}", "null", valid + valid, strings.Repeat(" ", 16<<10) + valid,
-		`{"febs":[{"channelMask":"FFFFFFFFFFFFFFFF"}]}`,
-		`{"febs":[{"febId":1}]}`, `{"febs":[null]}`, `{"febs":[],"typo":1}`,
-	} {
-		require.NoError(t, os.WriteFile(path, []byte(invalid), 0600))
-		require.ErrorContains(t, freezeSipmReadout(t.Context(), run, c, nil), sipmFileEnv)
-	}
-	require.NoError(t, freezeSipmReadout(t.Context(), run, c, &pb.SipmReadout{}))
-	require.Equal(t, routingRequest, run.SipmReadoutSource)
-	require.NoError(t, os.WriteFile(path, []byte(valid), 0600))
-	require.NoError(t, freezeSipmReadout(t.Context(), run, c, nil))
-	require.Equal(t, sipmSavedSource, run.SipmReadoutSource)
-	require.Len(t, run.SipmReadout.Febs, 2)
-	require.Equal(t, uint32(12), run.SipmReadout.Febs[1].FebId)
-	require.Equal(t, "800000000000000A", run.SipmReadout.Febs[1].ChannelMask)
-}
-
-func TestReadSipmMapping(t *testing.T) {
-	db, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	defer db.Close()
-	rows := func() *sqlmock.Rows { return sqlmock.NewRows([]string{"SensorID", "ElecID"}) }
-	complete := rows()
-	for ch := 63; ch >= 0; ch-- {
-		complete.AddRow(ch+100, 56000+ch).AddRow(ch, 1000+ch)
-	}
-	for _, tc := range []struct {
-		name    string
-		rows    *sqlmock.Rows
-		problem string
-	}{
-		{"two FEBs", complete, ""},
-		{"missing", rows(), "no SiPM mapping"},
-		{"no electronics", rows().AddRow(1, nil), "invalid or missing"},
-		{"duplicate sensor", rows().AddRow(1, 1000).AddRow(1, 1001), "duplicate SiPM sensor"},
-		{"duplicate channel", rows().AddRow(1, 1000).AddRow(2, 1000), "duplicate SiPM electronics"},
-		{"partial FEB", rows().AddRow(1, 1001), "all 64 channels"},
-		{"channel out of range", rows().AddRow(1, 1064), "invalid SiPM electronics"},
-		{"FEB too high", rows().AddRow(1, 57001), "invalid SiPM electronics"},
-		{"FEB too low", rows().AddRow(1, 62), "invalid SiPM electronics"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mock.ExpectQuery("SELECT cp.SensorID, cm.ElecID FROM ChannelPosition .* JOIN ChannelMapping .* LIMIT 3585").WithArgs(59, 59, 59, 59).WillReturnRows(tc.rows).RowsWillBeClosed()
-			got, err := readSipmMapping(t.Context(), db, 59)
-			if tc.problem != "" {
-				require.ErrorContains(t, err, tc.problem)
-				require.Nil(t, got)
-				return
-			}
-			require.NoError(t, err)
-			expected := &pb.SipmReadout{Febs: []*pb.SipmFeb{{FebId: 0, ChannelMask: "FFFFFFFFFFFFFFFF"}, {FebId: 55, ChannelMask: "FFFFFFFFFFFFFFFF"}}}
-			require.True(t, proto.Equal(expected, got))
-		})
-	}
-	require.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestSipmReadoutRetry(t *testing.T) {
 	canonical := &pb.SipmReadout{Febs: []*pb.SipmFeb{{ChannelMask: "0000000000000000"}, {FebId: 1, ChannelMask: "00000000000000AB"}}}
 	reordered := &pb.SipmReadout{Febs: []*pb.SipmFeb{{FebId: 1, ChannelMask: "00000000000000ab"}, {ChannelMask: "0000000000000000"}}}
@@ -130,9 +37,8 @@ func TestSipmReadoutRetry(t *testing.T) {
 		{"reordered", routingRequest, canonical, reordered, false},
 		{"different masks", routingRequest, canonical, &pb.SipmReadout{Febs: []*pb.SipmFeb{{ChannelMask: "FFFFFFFFFFFFFFFF"}}}, true},
 		{"omission", routingRequest, &pb.SipmReadout{}, nil, true},
-		{"new explicit", sipmMappingSource, canonical, canonical, true},
-		{"mapping frozen", sipmMappingSource, canonical, nil, false},
-		{"saved layout frozen", sipmSavedSource, canonical, nil, false},
+		{"new explicit", "", nil, canonical, true},
+		{"standalone", "", nil, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock, err := sqlmock.New()

@@ -6,8 +6,6 @@ const props = defineProps<{
   source: string
 }>()
 const origin = computed(() => {
-  if (props.source === 'channel-mapping') return 'Run mapping'
-  if (props.source === 'saved-layout') return 'Saved layout'
   if (props.source === 'next-daq') return 'NEXT DAQ'
   return props.source || 'Source unknown'
 })

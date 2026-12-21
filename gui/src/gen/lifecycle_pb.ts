@@ -196,7 +196,7 @@ export class PrepareRequest extends Message<PrepareRequest> {
   triggerRouting?: TriggerRouting;
 
   /**
-   * Empty selects no channels. Only omission can select the run mapping.
+   * Empty selects no channels. Omit for standalone unsuppressed no_db output.
    *
    * @generated from field: apiService.SipmReadout sipm_readout = 4;
    */

@@ -43,14 +43,80 @@ func TestConfigureSipmReadout(t *testing.T) {
 	}
 }
 
-func TestSipmReadoutOmittedRequiresMappingButExplicitNoneDoesNot(t *testing.T) {
+func TestSipmReadoutOmittedAndExplicitNoneAreDistinct(t *testing.T) {
 	previous := decoder.GetConfiguration()
 	t.Cleanup(func() { decoder.SetConfiguration(previous) })
 	decoder.SetConfiguration(decoder.Configuration{NoDB: true, ReadSiPMs: true, WriteData: true})
-	// No decoder DB mapping has been loaded in this process.
-	require.ErrorContains(t, configureSipmReadout(nil), "resolving SiPM electronics IDs")
+	require.NoError(t, configureSipmReadout(sipmAttempt(&worker.SipmFeb{ChannelMask: 1})))
+	require.NoError(t, configureSipmReadout(nil))
+	require.Nil(t, decoder.GetConfiguration().SipmElectronicsIDs)
 	require.NoError(t, configureSipmReadout(sipmAttempt()))
 	require.Equal(t, []uint16{}, decoder.GetConfiguration().SipmElectronicsIDs)
+}
+
+func suppressedSiPMEvent(t *testing.T, id int) decoder.EventType {
+	t.Helper()
+	// A complete pair carrying an empty FEB still reports the SiPM window.
+	empty := sampleEvent(id, 1, 160)
+	empty.SipmWaveforms = make(map[uint16][]int16)
+	header := decoder.EventFormat{FecID: 2, FWVersion: 10, NumberOfChannels: 1, TriggerType: 1,
+		ZeroSuppression: true, BufferSamples: 160, BufferSamples2: 160}
+	links := make(map[uint16][]uint16)
+	decoder.ReadSipmFEC([]uint16{2, 0xffff}, &header, &decoder.EventHeaderStruct{}, &empty, links)
+	header.FecID = 3
+	decoder.ReadSipmFEC([]uint16{0xffff}, &header, &decoder.EventHeaderStruct{}, &empty, links)
+	require.False(t, empty.Error)
+	return empty
+}
+
+func TestStandaloneNoDBSiPMWriter(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		zs   bool
+	}{
+		{"unsuppressed", false},
+		{"followed by zero suppression", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := routingServer(t)
+			cfg := decoder.GetConfiguration()
+			cfg.ReadSiPMs = true
+			decoder.SetConfiguration(cfg)
+			require.NoError(t, configureSipmReadout(nil))
+			dir := t.TempDir()
+			w, drain := openStreams(t, s, dir, [16]int{}, 0)
+			for id := 1; id <= 2; id++ {
+				event := sampleEvent(id, 1, 160)
+				event.SipmWaveforms = map[uint16][]int16{13036: {int16(id), 2, 3, 4}}
+				w.fileCloser.EvtReceived <- id
+				require.True(t, routeEvent(s, w, id, event, true))
+			}
+			if tc.zs {
+				w.fileCloser.EvtReceived <- 3
+				require.True(t, routeEvent(s, w, 3, suppressedSiPMEvent(t, 3), true))
+			}
+			drain()
+			path, err := getDecodedOutputFilename(s, 0, 0, dir)
+			require.NoError(t, err)
+			if tc.zs {
+				require.ErrorIs(t, s.ctx.Err(), context.Canceled)
+				require.True(t, w.fileCloser.incomplete.Load())
+				require.NoFileExists(t, path)
+				path += ".incomplete"
+			} else {
+				require.NoError(t, s.ctx.Err())
+				require.NoFileExists(t, path+".incomplete")
+			}
+			f, err := hdf5.OpenFile(path, hdf5.F_ACC_RDONLY)
+			require.NoError(t, err)
+			defer f.Close()
+			rows, _ := readH5Data[[2]int32](t, f, "/Sensors/DataSiPM")
+			require.Equal(t, [][2]int32{{13036, -1}}, rows)
+			samples, dims := readH5Data[int16](t, f, "/RD/sipmrwf")
+			require.Equal(t, []uint{2, 1, 4}, dims)
+			require.Equal(t, []int16{1, 2, 3, 4, 2, 2, 3, 4}, samples)
+		})
+	}
 }
 
 func TestSipmReadoutPreservesSparseRowsAcrossRotation(t *testing.T) {
@@ -62,16 +128,7 @@ func TestSipmReadoutPreservesSparseRowsAcrossRotation(t *testing.T) {
 	dir := t.TempDir()
 	for file := range 2 {
 		w, drain := openStreams(t, s, dir, [16]int{}, file)
-		// A complete pair carrying an empty FEB still reports the SiPM window.
-		empty := sampleEvent(1, 1, 160)
-		empty.SipmWaveforms = make(map[uint16][]int16)
-		header := decoder.EventFormat{FecID: 2, FWVersion: 10, NumberOfChannels: 1, TriggerType: 1,
-			ZeroSuppression: true, BufferSamples: 160, BufferSamples2: 160}
-		links := make(map[uint16][]uint16)
-		decoder.ReadSipmFEC([]uint16{2, 0xffff}, &header, &decoder.EventHeaderStruct{}, &empty, links)
-		header.FecID = 3
-		decoder.ReadSipmFEC([]uint16{0xffff}, &header, &decoder.EventHeaderStruct{}, &empty, links)
-		require.False(t, empty.Error)
+		empty := suppressedSiPMEvent(t, 1)
 		high, low := sampleEvent(2, 1, 160), sampleEvent(3, 1, 160)
 		high.SipmWaveforms = map[uint16][]int16{1002: {1, 2, 3, 4}}
 		low.SipmWaveforms = map[uint16][]int16{1000: {5, 6, 7, 8}}

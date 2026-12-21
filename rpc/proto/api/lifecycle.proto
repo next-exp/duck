@@ -37,7 +37,7 @@ message PrepareRequest {
   string expected_idle_revision = 2;
   // Only omission selects the saved decoder defaults. An empty map is invalid.
   TriggerRouting trigger_routing = 3;
-  // Empty selects no channels. Only omission can select the run mapping.
+  // Empty selects no channels. Omit for standalone unsuppressed no_db output.
   SipmReadout sipm_readout = 4;
 }
 message TargetRequest {

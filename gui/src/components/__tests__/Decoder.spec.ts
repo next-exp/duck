@@ -205,7 +205,10 @@ describe('Decoder Component', () => {
       await flushPromises()
       const checkbox = wrapper.find('#decoder-no-db')
       await checkbox.setChecked(true)
-      expect(wrapper.get('#decoder-order-help').text()).toContain('Both modes require the decoder database')
+      const help = wrapper.get('#decoder-order-help').text()
+      expect(help).toContain('Both modes require the decoder database')
+      expect(help).toContain('first unsuppressed event')
+      expect(help).toContain('zero-suppressed SiPM event stops acquisition')
       for (const field of ['host', 'user', 'password', 'name']) {
         expect(wrapper.get('#decoder-db-' + field).attributes('disabled')).toBeUndefined()
       }

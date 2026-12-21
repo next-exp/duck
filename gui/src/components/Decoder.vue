@@ -373,8 +373,9 @@ onMounted(() => {
             </div>
             <p id="decoder-order-help" class="mx-2 text-sm">
               When checked, HDF5 stores channels in electronics ID order with sensor ID −1.
-              SiPM rows stay fixed for the run. Suppressed channels contain zeros.
-              Standalone starts need a saved SiPM layout or a complete run mapping when writing these rows.
+              Standalone runs use the SiPM channels in the first unsuppressed event of each file.
+              To write zero-suppressed SiPM data, start through NEXT DAQ so it supplies the FEB layout.
+              Without that layout, the first zero-suppressed SiPM event stops acquisition and leaves the file incomplete.
               When unchecked, the decoder maps channels to sensor IDs and sorts by sensor ID.
               Both modes require the decoder database for FEC bases and Huffman codes.
             </p>

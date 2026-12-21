@@ -121,8 +121,8 @@ func configureSipmReadout(attempt *duck.WorkerAttempt) error {
 	if !cfg.NoDB || !cfg.ReadSiPMs || !cfg.WriteData {
 		return nil
 	}
-	// Resolve once before readiness, never from the first (possibly
-	// suppressed) event. Only an omitted selection uses the run database.
+	// nil lets each standalone writer learn the order from unsuppressed
+	// data. An explicit empty selection disables all SiPM rows.
 	cfg.SipmElectronicsIDs, err = decoder.ResolveSipmElectronicsIDs(ids)
 	if err != nil {
 		return fmt.Errorf("resolving SiPM electronics IDs: %w", err)

@@ -221,7 +221,7 @@ type PrepareRequest struct {
 	ExpectedIdleRevision string                 `protobuf:"bytes,2,opt,name=expected_idle_revision,json=expectedIdleRevision,proto3" json:"expected_idle_revision,omitempty"`
 	// Only omission selects the saved decoder defaults. An empty map is invalid.
 	TriggerRouting *TriggerRouting `protobuf:"bytes,3,opt,name=trigger_routing,json=triggerRouting,proto3" json:"trigger_routing,omitempty"`
-	// Empty selects no channels. Only omission can select the run mapping.
+	// Empty selects no channels. Omit for standalone unsuppressed no_db output.
 	SipmReadout   *SipmReadout `protobuf:"bytes,4,opt,name=sipm_readout,json=sipmReadout,proto3" json:"sipm_readout,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

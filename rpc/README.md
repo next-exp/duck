@@ -273,19 +273,14 @@ const started = await runLifecycle.prepareRun({
 ```
 
 - FEB IDs must be unique and in 0–55. Each mask contains exactly 16 hexadecimal digits, with channel 0 in the least significant bit. DUCK stores uppercase masks in ascending FEB order. A zero mask disables that FEB. An explicit `sipmReadout: { febs: [] }` selects no SiPM channels and skips mapping lookup.
-- With `noDB`, `readSiPMs` and `writeData` enabled on a decoding GDC, rows follow increasing electronics ID, computed as `(febId + 1) * 1000 + channel`. The coordinator freezes the layout before packets arrive, so standalone starts need a layout for both raw and zero-suppressed SiPM output.
-- Other output modes skip the fallback lookup. Each decoding GDC must confirm any reserved layout before readiness. Upgrade those workers before enabling this API on the coordinator.
-- `GetRunInstance` and `GetRunRoutingHistory` return the reserved `sipmReadout` and `sipmReadoutSource` (`next-daq` for explicitly supplied layouts, `saved-layout` for a local file, `channel-mapping` for a database lookup). A retry must supply the same FEB masks or repeat the original omission. It reuses the saved snapshot even if the file or mapping has changed.
+- With `noDB`, `readSiPMs` and `writeData` enabled, a supplied layout fixes rows in ascending electronics ID order, computed as `(febId + 1) * 1000 + channel`. Suppressed rows contain zeros. Every decoding GDC confirms the reserved layout before readiness.
+- `GetRunInstance` and `GetRunRoutingHistory` return the reserved `sipmReadout` and `sipmReadoutSource` (`next-daq` for explicitly supplied layouts). A retry must supply the same FEB masks or repeat the original omission.
 
 #### Standalone starts
 
-If the request omits `sipmReadout`, the coordinator first checks `DUCK_SIPM_READOUT_FILE`. Set it on the API service to the path of a JSON file containing the `sipmReadout` object alone. Include a `febs` array with explicit `febId` and `channelMask` fields. An unreadable, invalid or oversized file (over 16 KiB) blocks preparation. For example, to select all channels of FEBs 0 through 12 on a system wired that way, generate the file with
+Omit `sipmReadout` for standalone unsuppressed SiPM output. Preparation succeeds without a channel mapping in `noDB` mode. Each HDF5 writer derives its electronics IDs from the first event and checks that subsequent events have the same IDs and sample count.
 
-```sh
-jq -n '{febs: [range(0;13) | {febId: ., channelMask: "FFFFFFFFFFFFFFFF"}]}' > sipm-readout.json
-```
-
-With no file configured, the coordinator queries the decoder database for the allocated run. It needs read access to `ChannelPosition` and `ChannelMapping`. The lookup has a five-second timeout and reads at most 3,585 rows. Missing or duplicate assignments, invalid electronics IDs and incomplete FEBs (fewer than 64 distinct channels) block preparation. Supply a layout if the mapping omits any instrumented boards or channels.
+A zero-suppressed SiPM packet may omit any number of channels. Without an explicit layout, the writer rejects that event before appending it, even if it is the first event or has no hits. DUCK stops acquisition and keeps the current output under its `.incomplete` name. For zero-suppressed output, use a coordinated start with the FEB layout or select sensor ordering with a valid run mapping. Decoding without HDF5 output does not require the layout.
 
 ## Service Architecture
 
