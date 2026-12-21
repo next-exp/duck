@@ -14,6 +14,9 @@ message WorkerCommand {
   string configuration_revision = 3;
   // Unique idle slot observed before dispatch. Invalidated by release or reboot.
   string slot = 4;
+  // For decoding GDCs, one destination per four-bit trigger code.
+  // -1 means unassigned, 0..2 identify the corresponding output stream.
+  repeated sint32 trigger_destinations = 5;
 }
 message WorkerObservation {
   string slot = 1;
@@ -27,4 +30,6 @@ message WorkerObservation {
   int64 bytes = 9;
   int64 errors = 10;
   repeated string ready_components = 11;
+  // Populated only after the GDC has accepted its routing table.
+  repeated sint32 trigger_destinations = 12;
 }

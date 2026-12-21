@@ -63,9 +63,12 @@ type WorkerCommand struct {
 	RunNumber             int32                  `protobuf:"varint,2,opt,name=run_number,json=runNumber,proto3" json:"run_number,omitempty"`
 	ConfigurationRevision string                 `protobuf:"bytes,3,opt,name=configuration_revision,json=configurationRevision,proto3" json:"configuration_revision,omitempty"`
 	// Unique idle slot observed before dispatch. Invalidated by release or reboot.
-	Slot          string `protobuf:"bytes,4,opt,name=slot,proto3" json:"slot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Slot string `protobuf:"bytes,4,opt,name=slot,proto3" json:"slot,omitempty"`
+	// For decoding GDCs, one destination per four-bit trigger code.
+	// -1 means unassigned, 0..2 identify the corresponding output stream.
+	TriggerDestinations []int32 `protobuf:"zigzag32,5,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkerCommand) Reset() {
@@ -126,6 +129,13 @@ func (x *WorkerCommand) GetSlot() string {
 	return ""
 }
 
+func (x *WorkerCommand) GetTriggerDestinations() []int32 {
+	if x != nil {
+		return x.TriggerDestinations
+	}
+	return nil
+}
+
 type WorkerObservation struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Slot                  string                 `protobuf:"bytes,1,opt,name=slot,proto3" json:"slot,omitempty"`
@@ -139,8 +149,10 @@ type WorkerObservation struct {
 	Bytes                 int64                  `protobuf:"varint,9,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	Errors                int64                  `protobuf:"varint,10,opt,name=errors,proto3" json:"errors,omitempty"`
 	ReadyComponents       []string               `protobuf:"bytes,11,rep,name=ready_components,json=readyComponents,proto3" json:"ready_components,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Populated only after the GDC has accepted its routing table.
+	TriggerDestinations []int32 `protobuf:"zigzag32,12,rep,packed,name=trigger_destinations,json=triggerDestinations,proto3" json:"trigger_destinations,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *WorkerObservation) Reset() {
@@ -250,19 +262,27 @@ func (x *WorkerObservation) GetReadyComponents() []string {
 	return nil
 }
 
+func (x *WorkerObservation) GetTriggerDestinations() []int32 {
+	if x != nil {
+		return x.TriggerDestinations
+	}
+	return nil
+}
+
 var File_lifecycle_worker_proto protoreflect.FileDescriptor
 
 const file_lifecycle_worker_proto_rawDesc = "" +
 	"\n" +
 	"\x16lifecycle_worker.proto\x12\n" +
 	"rpcControl\"\x10\n" +
-	"\x0eInspectRequest\"\xa1\x01\n" +
+	"\x0eInspectRequest\"\xd4\x01\n" +
 	"\rWorkerCommand\x12&\n" +
 	"\x0frun_instance_id\x18\x01 \x01(\tR\rrunInstanceId\x12\x1d\n" +
 	"\n" +
 	"run_number\x18\x02 \x01(\x05R\trunNumber\x125\n" +
 	"\x16configuration_revision\x18\x03 \x01(\tR\x15configurationRevision\x12\x12\n" +
-	"\x04slot\x18\x04 \x01(\tR\x04slot\"\xcd\x02\n" +
+	"\x04slot\x18\x04 \x01(\tR\x04slot\x121\n" +
+	"\x14trigger_destinations\x18\x05 \x03(\x11R\x13triggerDestinations\"\x80\x03\n" +
 	"\x11WorkerObservation\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\tR\x04slot\x12&\n" +
 	"\x0frun_instance_id\x18\x02 \x01(\tR\rrunInstanceId\x125\n" +
@@ -275,7 +295,8 @@ const file_lifecycle_worker_proto_rawDesc = "" +
 	"\x05bytes\x18\t \x01(\x03R\x05bytes\x12\x16\n" +
 	"\x06errors\x18\n" +
 	" \x01(\x03R\x06errors\x12)\n" +
-	"\x10ready_components\x18\v \x03(\tR\x0freadyComponents2\xe9\x01\n" +
+	"\x10ready_components\x18\v \x03(\tR\x0freadyComponents\x121\n" +
+	"\x14trigger_destinations\x18\f \x03(\x11R\x13triggerDestinations2\xe9\x01\n" +
 	"\x11LifecycleWorkerV2\x12F\n" +
 	"\aInspect\x12\x1a.rpcControl.InspectRequest\x1a\x1d.rpcControl.WorkerObservation\"\x00\x12E\n" +
 	"\aPrepare\x12\x19.rpcControl.WorkerCommand\x1a\x1d.rpcControl.WorkerObservation\"\x00\x12E\n" +

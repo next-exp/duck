@@ -39,6 +39,58 @@ export class StateQuery extends Message<StateQuery> {
 }
 
 /**
+ * Each list names one output stream. Empty lists disable that writer.
+ * Every assigned FPGA code must be unique across all lists and within 0..15.
+ *
+ * @generated from message apiService.TriggerRouting
+ */
+export class TriggerRouting extends Message<TriggerRouting> {
+  /**
+   * @generated from field: repeated uint32 trg0_codes = 1;
+   */
+  trg0Codes: number[] = [];
+
+  /**
+   * @generated from field: repeated uint32 trg1_codes = 2;
+   */
+  trg1Codes: number[] = [];
+
+  /**
+   * @generated from field: repeated uint32 trg2_codes = 3;
+   */
+  trg2Codes: number[] = [];
+
+  constructor(data?: PartialMessage<TriggerRouting>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.TriggerRouting";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "trg0_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+    { no: 2, name: "trg1_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+    { no: 3, name: "trg2_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TriggerRouting | PlainMessage<TriggerRouting> | undefined, b: TriggerRouting | PlainMessage<TriggerRouting> | undefined): boolean {
+    return proto3.util.equals(TriggerRouting, a, b);
+  }
+}
+
+/**
  * @generated from message apiService.PrepareRequest
  */
 export class PrepareRequest extends Message<PrepareRequest> {
@@ -52,6 +104,13 @@ export class PrepareRequest extends Message<PrepareRequest> {
    */
   expectedIdleRevision = "";
 
+  /**
+   * Only omission selects the saved decoder defaults. An empty map is invalid.
+   *
+   * @generated from field: apiService.TriggerRouting trigger_routing = 3;
+   */
+  triggerRouting?: TriggerRouting;
+
   constructor(data?: PartialMessage<PrepareRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -62,6 +121,7 @@ export class PrepareRequest extends Message<PrepareRequest> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "trigger_routing", kind: "message", T: TriggerRouting },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PrepareRequest {
@@ -195,6 +255,83 @@ export class InstanceQuery extends Message<InstanceQuery> {
 
   static equals(a: InstanceQuery | PlainMessage<InstanceQuery> | undefined, b: InstanceQuery | PlainMessage<InstanceQuery> | undefined): boolean {
     return proto3.util.equals(InstanceQuery, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.GetRunRoutingHistoryRequest
+ */
+export class GetRunRoutingHistoryRequest extends Message<GetRunRoutingHistoryRequest> {
+  /**
+   * @generated from field: int32 run_number = 1;
+   */
+  runNumber = 0;
+
+  constructor(data?: PartialMessage<GetRunRoutingHistoryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.GetRunRoutingHistoryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run_number", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRunRoutingHistoryRequest | PlainMessage<GetRunRoutingHistoryRequest> | undefined, b: GetRunRoutingHistoryRequest | PlainMessage<GetRunRoutingHistoryRequest> | undefined): boolean {
+    return proto3.util.equals(GetRunRoutingHistoryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.GetRunRoutingHistoryResponse
+ */
+export class GetRunRoutingHistoryResponse extends Message<GetRunRoutingHistoryResponse> {
+  /**
+   * At most 20 instances, newest first. Only identity, phase, creation time
+   * and recorded trigger routing are included.
+   *
+   * @generated from field: repeated apiService.Acquisition runs = 1;
+   */
+  runs: Acquisition[] = [];
+
+  constructor(data?: PartialMessage<GetRunRoutingHistoryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.GetRunRoutingHistoryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "runs", kind: "message", T: Acquisition, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRunRoutingHistoryResponse | PlainMessage<GetRunRoutingHistoryResponse> | undefined, b: GetRunRoutingHistoryResponse | PlainMessage<GetRunRoutingHistoryResponse> | undefined): boolean {
+    return proto3.util.equals(GetRunRoutingHistoryResponse, a, b);
   }
 }
 
@@ -541,6 +678,18 @@ export class Acquisition extends Message<Acquisition> {
    */
   finishedAt = "";
 
+  /**
+   * Frozen at reservation, absent on historical runs predating routing.
+   *
+   * @generated from field: apiService.TriggerRouting trigger_routing = 13;
+   */
+  triggerRouting?: TriggerRouting;
+
+  /**
+   * @generated from field: string trigger_routing_source = 14;
+   */
+  triggerRoutingSource = "";
+
   constructor(data?: PartialMessage<Acquisition>) {
     super();
     proto3.util.initPartial(data, this);
@@ -561,6 +710,8 @@ export class Acquisition extends Message<Acquisition> {
     { no: 10, name: "stages", kind: "message", T: StageEvent, repeated: true },
     { no: 11, name: "ready_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 12, name: "finished_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 13, name: "trigger_routing", kind: "message", T: TriggerRouting },
+    { no: 14, name: "trigger_routing_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Acquisition {

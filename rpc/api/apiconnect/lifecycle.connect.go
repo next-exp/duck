@@ -54,6 +54,9 @@ const (
 	// RunLifecycleV2GetRunInstanceProcedure is the fully-qualified name of the RunLifecycleV2's
 	// GetRunInstance RPC.
 	RunLifecycleV2GetRunInstanceProcedure = "/apiService.RunLifecycleV2/GetRunInstance"
+	// RunLifecycleV2GetRunRoutingHistoryProcedure is the fully-qualified name of the RunLifecycleV2's
+	// GetRunRoutingHistory RPC.
+	RunLifecycleV2GetRunRoutingHistoryProcedure = "/apiService.RunLifecycleV2/GetRunRoutingHistory"
 )
 
 // RunLifecycleV2Client is a client for the apiService.RunLifecycleV2 service.
@@ -66,6 +69,7 @@ type RunLifecycleV2Client interface {
 	AbortPreparation(context.Context, *connect.Request[api.TargetRequest]) (*connect.Response[api.RunOperation], error)
 	GetOperation(context.Context, *connect.Request[api.OperationQuery]) (*connect.Response[api.RunOperation], error)
 	GetRunInstance(context.Context, *connect.Request[api.InstanceQuery]) (*connect.Response[api.Acquisition], error)
+	GetRunRoutingHistory(context.Context, *connect.Request[api.GetRunRoutingHistoryRequest]) (*connect.Response[api.GetRunRoutingHistoryResponse], error)
 }
 
 // NewRunLifecycleV2Client constructs a client for the apiService.RunLifecycleV2 service. By
@@ -121,18 +125,25 @@ func NewRunLifecycleV2Client(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(runLifecycleV2Methods.ByName("GetRunInstance")),
 			connect.WithClientOptions(opts...),
 		),
+		getRunRoutingHistory: connect.NewClient[api.GetRunRoutingHistoryRequest, api.GetRunRoutingHistoryResponse](
+			httpClient,
+			baseURL+RunLifecycleV2GetRunRoutingHistoryProcedure,
+			connect.WithSchema(runLifecycleV2Methods.ByName("GetRunRoutingHistory")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // runLifecycleV2Client implements RunLifecycleV2Client.
 type runLifecycleV2Client struct {
-	getRunControlState *connect.Client[api.StateQuery, api.ControlSnapshot]
-	prepareRun         *connect.Client[api.PrepareRequest, api.RunOperation]
-	claimAcquisition   *connect.Client[api.TargetRequest, api.RunOperation]
-	stopRunInstance    *connect.Client[api.TargetRequest, api.RunOperation]
-	abortPreparation   *connect.Client[api.TargetRequest, api.RunOperation]
-	getOperation       *connect.Client[api.OperationQuery, api.RunOperation]
-	getRunInstance     *connect.Client[api.InstanceQuery, api.Acquisition]
+	getRunControlState   *connect.Client[api.StateQuery, api.ControlSnapshot]
+	prepareRun           *connect.Client[api.PrepareRequest, api.RunOperation]
+	claimAcquisition     *connect.Client[api.TargetRequest, api.RunOperation]
+	stopRunInstance      *connect.Client[api.TargetRequest, api.RunOperation]
+	abortPreparation     *connect.Client[api.TargetRequest, api.RunOperation]
+	getOperation         *connect.Client[api.OperationQuery, api.RunOperation]
+	getRunInstance       *connect.Client[api.InstanceQuery, api.Acquisition]
+	getRunRoutingHistory *connect.Client[api.GetRunRoutingHistoryRequest, api.GetRunRoutingHistoryResponse]
 }
 
 // GetRunControlState calls apiService.RunLifecycleV2.GetRunControlState.
@@ -170,6 +181,11 @@ func (c *runLifecycleV2Client) GetRunInstance(ctx context.Context, req *connect.
 	return c.getRunInstance.CallUnary(ctx, req)
 }
 
+// GetRunRoutingHistory calls apiService.RunLifecycleV2.GetRunRoutingHistory.
+func (c *runLifecycleV2Client) GetRunRoutingHistory(ctx context.Context, req *connect.Request[api.GetRunRoutingHistoryRequest]) (*connect.Response[api.GetRunRoutingHistoryResponse], error) {
+	return c.getRunRoutingHistory.CallUnary(ctx, req)
+}
+
 // RunLifecycleV2Handler is an implementation of the apiService.RunLifecycleV2 service.
 type RunLifecycleV2Handler interface {
 	GetRunControlState(context.Context, *connect.Request[api.StateQuery]) (*connect.Response[api.ControlSnapshot], error)
@@ -180,6 +196,7 @@ type RunLifecycleV2Handler interface {
 	AbortPreparation(context.Context, *connect.Request[api.TargetRequest]) (*connect.Response[api.RunOperation], error)
 	GetOperation(context.Context, *connect.Request[api.OperationQuery]) (*connect.Response[api.RunOperation], error)
 	GetRunInstance(context.Context, *connect.Request[api.InstanceQuery]) (*connect.Response[api.Acquisition], error)
+	GetRunRoutingHistory(context.Context, *connect.Request[api.GetRunRoutingHistoryRequest]) (*connect.Response[api.GetRunRoutingHistoryResponse], error)
 }
 
 // NewRunLifecycleV2Handler builds an HTTP handler from the service implementation. It returns the
@@ -231,6 +248,12 @@ func NewRunLifecycleV2Handler(svc RunLifecycleV2Handler, opts ...connect.Handler
 		connect.WithSchema(runLifecycleV2Methods.ByName("GetRunInstance")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runLifecycleV2GetRunRoutingHistoryHandler := connect.NewUnaryHandler(
+		RunLifecycleV2GetRunRoutingHistoryProcedure,
+		svc.GetRunRoutingHistory,
+		connect.WithSchema(runLifecycleV2Methods.ByName("GetRunRoutingHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/apiService.RunLifecycleV2/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RunLifecycleV2GetRunControlStateProcedure:
@@ -247,6 +270,8 @@ func NewRunLifecycleV2Handler(svc RunLifecycleV2Handler, opts ...connect.Handler
 			runLifecycleV2GetOperationHandler.ServeHTTP(w, r)
 		case RunLifecycleV2GetRunInstanceProcedure:
 			runLifecycleV2GetRunInstanceHandler.ServeHTTP(w, r)
+		case RunLifecycleV2GetRunRoutingHistoryProcedure:
+			runLifecycleV2GetRunRoutingHistoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -282,4 +307,8 @@ func (UnimplementedRunLifecycleV2Handler) GetOperation(context.Context, *connect
 
 func (UnimplementedRunLifecycleV2Handler) GetRunInstance(context.Context, *connect.Request[api.InstanceQuery]) (*connect.Response[api.Acquisition], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.RunLifecycleV2.GetRunInstance is not implemented"))
+}
+
+func (UnimplementedRunLifecycleV2Handler) GetRunRoutingHistory(context.Context, *connect.Request[api.GetRunRoutingHistoryRequest]) (*connect.Response[api.GetRunRoutingHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("apiService.RunLifecycleV2.GetRunRoutingHistory is not implemented"))
 }

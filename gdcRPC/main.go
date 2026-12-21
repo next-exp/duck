@@ -177,10 +177,11 @@ func (s *server) GetState(ctx context.Context, in *connect.Request[pb.DuckReques
 }
 
 func (s *server) GetRunStatistics(ctx context.Context, in *connect.Request[pb.DuckRequest]) (*connect.Response[pb.RunStatisticsReply], error) {
+	decoderErrors, _ := duck.GetPrometheusGaugeValue(s.metrics.evtDecoderErrorCounter)
 	response := pb.RunStatisticsReply{
 		Events: s.metrics.GetEventCounter(),
 		Bytes:  s.metrics.GetBytesCounter(),
-		Errors: s.metrics.GetEvtErrorCounter(),
+		Errors: s.metrics.GetEvtErrorCounter() + decoderErrors,
 	}
 	return connect.NewResponse(&response), nil
 }

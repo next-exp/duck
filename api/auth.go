@@ -54,7 +54,7 @@ var rolesByProcedure = func() map[string]int {
 	add("DuckAPI", readRole, "GetProcessStates GetGDCs GetGDC GetLDCs GetLDC GetEquipments GetEquipment GetRateHistory GetRunNumber CheckDisabled GetToken GetTestDevicesStates ListTestDevices GetTestDeviceStatistics")
 	add("DuckAPI", runRole, "RestartServices StartTestDevices StopTestDevices")
 	add("DuckAPI", configRole, "CreateGDC UpdateGDC DeleteGDC CreateLDC UpdateLDC DeleteLDC CreateEquipment UpdateEquipment DeleteEquipment GetDecoderConfiguration UpdateDecoderConfiguration GetTopiConfiguration UpdateTopiConfiguration ListTopiConfigurations")
-	add("RunLifecycleV2", readRole, "GetRunControlState GetOperation GetRunInstance")
+	add("RunLifecycleV2", readRole, "GetRunControlState GetOperation GetRunInstance GetRunRoutingHistory")
 	add("RunLifecycleV2", runRole, "PrepareRun ClaimAcquisition StopRunInstance AbortPreparation")
 	add("Auth", 0, "GetAuthStatus Login Refresh Logout")
 	add("Auth", readRole, "GetIdentity")

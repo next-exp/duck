@@ -15,11 +15,21 @@ service RunLifecycleV2 {
   rpc AbortPreparation(TargetRequest) returns (RunOperation) {}
   rpc GetOperation(OperationQuery) returns (RunOperation) {}
   rpc GetRunInstance(InstanceQuery) returns (Acquisition) {}
+  rpc GetRunRoutingHistory(GetRunRoutingHistoryRequest) returns (GetRunRoutingHistoryResponse) {}
 }
 message StateQuery {}
+// Each list names one output stream. Empty lists disable that writer.
+// Every assigned FPGA code must be unique across all lists and within 0..15.
+message TriggerRouting {
+  repeated uint32 trg0_codes = 1;
+  repeated uint32 trg1_codes = 2;
+  repeated uint32 trg2_codes = 3;
+}
 message PrepareRequest {
   string request_id = 1;
   string expected_idle_revision = 2;
+  // Only omission selects the saved decoder defaults. An empty map is invalid.
+  TriggerRouting trigger_routing = 3;
 }
 message TargetRequest {
   string request_id = 1;
@@ -30,6 +40,14 @@ message OperationQuery {
 }
 message InstanceQuery {
   string run_instance_id = 1;
+}
+message GetRunRoutingHistoryRequest {
+  int32 run_number = 1;
+}
+message GetRunRoutingHistoryResponse {
+  // At most 20 instances, newest first. Only identity, phase, creation time
+  // and recorded trigger routing are included.
+  repeated Acquisition runs = 1;
 }
 message RunOperation {
   string request_id = 1;
@@ -81,6 +99,9 @@ message Acquisition {
   repeated StageEvent stages = 10;
   string ready_at = 11;
   string finished_at = 12;
+  // Frozen at reservation, absent on historical runs predating routing.
+  TriggerRouting trigger_routing = 13;
+  string trigger_routing_source = 14;
 }
 message ControlSnapshot {
   string revision = 1;

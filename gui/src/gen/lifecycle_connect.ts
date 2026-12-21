@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { Acquisition, ControlSnapshot, InstanceQuery, OperationQuery, PrepareRequest, RunOperation, StateQuery, TargetRequest } from "./lifecycle_pb.js";
+import { Acquisition, ControlSnapshot, GetRunRoutingHistoryRequest, GetRunRoutingHistoryResponse, InstanceQuery, OperationQuery, PrepareRequest, RunOperation, StateQuery, TargetRequest } from "./lifecycle_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -77,6 +77,15 @@ export const RunLifecycleV2 = {
       name: "GetRunInstance",
       I: InstanceQuery,
       O: Acquisition,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc apiService.RunLifecycleV2.GetRunRoutingHistory
+     */
+    getRunRoutingHistory: {
+      name: "GetRunRoutingHistory",
+      I: GetRunRoutingHistoryRequest,
+      O: GetRunRoutingHistoryResponse,
       kind: MethodKind.Unary,
     },
   }

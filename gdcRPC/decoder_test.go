@@ -217,10 +217,9 @@ func TestDecoderJob_WithRealConfig(t *testing.T) {
 
 	decoderConfig := testhelpers.CreateTestDecoderConfig()
 	writerChs := WriterChannels{
-		binaryEvtCh:   make(chan []byte, 5),
-		decodedTrg1Ch: make(chan DecodedWriterEvent, 5),
-		decodedTrg2Ch: make(chan DecodedWriterEvent, 5),
-		fileCloser:    createFileCloserChannels(5),
+		binaryEvtCh: make(chan []byte, 5),
+		decoded:     [3]chan DecodedWriterEvent{Trg1: make(chan DecodedWriterEvent, 5), Trg2: make(chan DecodedWriterEvent, 5)},
+		fileCloser:  createFileCloserChannels(5),
 	}
 
 	job := DecoderJob{
@@ -276,21 +275,18 @@ func TestWriterChannels_WithRealConfig(t *testing.T) {
 	}
 
 	writerChs := WriterChannels{
-		binaryEvtCh:   make(chan []byte, 10),
-		decodedTrg1Ch: make(chan DecodedWriterEvent, 10),
-		decodedTrg2Ch: make(chan DecodedWriterEvent, 10),
-		fileCloser:    createFileCloserChannels(10),
+		binaryEvtCh: make(chan []byte, 10),
+		decoded:     [3]chan DecodedWriterEvent{Trg1: make(chan DecodedWriterEvent, 10), Trg2: make(chan DecodedWriterEvent, 10)},
+		fileCloser:  createFileCloserChannels(10),
 	}
 
 	// Verify all channels are created
 	assert.NotNil(t, writerChs.binaryEvtCh)
-	assert.NotNil(t, writerChs.decodedTrg1Ch)
-	assert.NotNil(t, writerChs.decodedTrg2Ch)
+	assert.NotNil(t, writerChs.decoded[Trg1])
+	assert.NotNil(t, writerChs.decoded[Trg2])
 	assert.NotNil(t, writerChs.fileCloser.EvtReceived)
-	assert.NotNil(t, writerChs.fileCloser.EvtDecoded)
 	assert.NotNil(t, writerChs.fileCloser.EvtWritten)
 	assert.NotNil(t, writerChs.fileCloser.EvtWithError)
-	assert.NotNil(t, writerChs.fileCloser.DataEnd)
 	assert.NotNil(t, writerChs.fileCloser.CloseFiles)
 }
 

@@ -237,6 +237,24 @@ await runLifecycle.stopRunInstance({
 })
 ```
 
+### Routing decoded output for a run
+
+An external controller can supply `triggerRouting` when preparing a run. In this example the GDCs route calibration code 3 to `trg0` and physics codes 1 and 9 to `trg1` and `trg2`.
+
+```typescript
+const started = await runLifecycle.prepareRun({
+  requestId: crypto.randomUUID(),
+  expectedIdleRevision: idle.revision,
+  triggerRouting: { trg0Codes: [3], trg1Codes: [1], trg2Codes: [9] },
+})
+```
+
+- A nonempty list selects that file stream when decoded output is enabled. Multiple compatible raw codes can share a stream. Every assigned code must be unique and in 0–15. An explicit empty mapping is invalid.
+- Omit `triggerRouting` to use the saved decoder settings. Unsplit defaults send all codes to `trg0`. Split defaults send the two configured codes to `trg1` and `trg2`.
+- DUCK saves the effective mapping and `triggerRoutingSource` (`next-daq` for explicit routes, `database-defaults` for omitted routes) with the run instance. Reusing the request ID requires the original precondition and same explicit code sets or the same omission. A new mapping requires a new run.
+- Upgrade decoding GDCs before the coordinator. They must confirm the assigned routing before DUCK reports readiness. Compare the returned acquisition mapping with the requested routes before calling `ClaimAcquisition` and starting hardware.
+- `GetRunInstance({runInstanceId: started.runInstanceId})` retrieves the frozen routing after Stop. Older records can lack this information. Leave their routing unknown.
+
 ## Service Architecture
 
 ```
@@ -341,6 +359,7 @@ The worker service is `rpcControl.LifecycleWorkerV2`.
 | AbortPreparation | New request UUID and displayed preparing instance UUID | Targeted cleanup operation |
 | GetOperation | Original request UUID | Recorded operation outcome |
 | GetRunInstance | Run instance UUID | Original run, worker observations and final counter availability |
+| GetRunRoutingHistory | Positive run number | Up to 20 newest matching instance IDs, run numbers, phases, creation times and recorded trigger routes with their sources |
 
 A fresh client first calls GetRunControlState with an empty message. An operator
 can start from idle or stop or abort the displayed instance from any browser.

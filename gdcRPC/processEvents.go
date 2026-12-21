@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
 	duck "github.com/jmbenlloch/next_duck/pkg"
-	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/exp/maps"
 )
 
@@ -30,13 +30,31 @@ func countEnabledLDCs(ldcs []duck.LDCConfiguration) int {
 }
 
 type WriterChannels struct {
-	binaryEvtCh   chan []byte
-	decodedTrg1Ch chan DecodedWriterEvent
-	decodedTrg2Ch chan DecodedWriterEvent
-	fileCloser    FileCloserChannels
+	binaryEvtCh  chan []byte
+	decoded      [3]chan DecodedWriterEvent
+	destinations *[16]int
+	fileCloser   FileCloserChannels
 }
 
-func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCConfiguration, path string) {
+// Each subrun gets its own queues and close signal. Only the routing table
+// is shared for the lifetime of the acquisition.
+func (w *WriterChannels) openDecoded(s *server, file int, path string, size int, timeout time.Duration, ready chan<- error, launch func(func())) int {
+	w.fileCloser = createFileCloserChannels(size)
+	launch(func() { fileCloser(s, w.fileCloser, file, timeout) })
+	count := 0
+	for i := range w.decoded {
+		if !slices.Contains(w.destinations[:], i) {
+			continue
+		}
+		count++
+		ch := make(chan DecodedWriterEvent, size)
+		w.decoded[i] = ch
+		launch(func() { decodedWriter(s, ch, w.fileCloser, file, TriggerType(i), path, ready) })
+	}
+	return count
+}
+
+func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCConfiguration, path string, destinations [16]int) {
 	// Map: EventID -> ldcID -> Data
 	eventData := make(map[int]map[int][]byte)
 
@@ -83,8 +101,8 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 	launch := func(f func()) { tasks.Add(1); go func() { defer tasks.Done(); f() }() }
 	// Capture the subrun and its channels for the whole lifetime of each writer.
 	openWriters := func(file int) (WriterChannels, chan error, int) {
-		w := WriterChannels{binaryEvtCh: make(chan []byte, writerChSize), decodedTrg1Ch: make(chan DecodedWriterEvent, writerChSize), decodedTrg2Ch: make(chan DecodedWriterEvent, writerChSize), fileCloser: createFileCloserChannels(writerChSize)}
-		ready := make(chan error, 3)
+		w := WriterChannels{binaryEvtCh: make(chan []byte, writerChSize), destinations: &destinations}
+		ready := make(chan error, 1+len(w.decoded))
 		count := 0
 		if writeOutputEnable {
 			count++
@@ -94,27 +112,14 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 		}
 		if decoderConfig.WriteData {
 			s.logger.OutputFile(gdcConfiguration.Name, file)
-			launch(func() { fileCloser(s, w.fileCloser, file, fileCloserTimeout) })
-			openDecoded := func(trigger TriggerType, ch chan DecodedWriterEvent) {
-				count++
-				s.metrics.h5FilesOpenedCounter.With(prometheus.Labels{"trigger": trigger.String()}).Inc()
-				launch(func() {
-					decodedWriter(s, ch, w.fileCloser.EvtWritten, w.fileCloser.CloseFiles, file, trigger, path, ready)
-				})
-			}
-			if decoderConfig.SplitTrigger {
-				openDecoded(Trg1, w.decodedTrg1Ch)
-				openDecoded(Trg2, w.decodedTrg2Ch)
-			} else {
-				openDecoded(Trg0, w.decodedTrg1Ch)
-			}
+			count += w.openDecoded(s, file, path, writerChSize, fileCloserTimeout, ready, launch)
 		}
 		return w, ready, count
 	}
 	closeWriters := func(w WriterChannels) {
 		close(w.binaryEvtCh)
 		if decoderConfig.WriteData {
-			w.fileCloser.DataEnd <- true
+			close(w.fileCloser.EvtReceived)
 		}
 	}
 	awaitWriters := func(opened chan error, count int) {
@@ -147,19 +152,19 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 		}
 	}
 	s.markReady()
-	evtCount := 0
-	for {
+	defer func() {
+		close(decoderJobsCh)
+		closeWriters(writerChannels)
+	}()
+	for s.getContext().Err() == nil {
 		select {
 		case <-s.getContext().Done():
 			message := fmt.Sprintf("Stopping reading data in GDC %d", gdcID)
 			s.logger.Slog.Info(message)
-			// Close decoder jobs channel, waiting for the workers to exhaust remaining events
-			close(decoderJobsCh)
-			closeWriters(writerChannels)
 			return
 		case ldcData := <-dataChannel:
 			mountEvent(s, &eventData, &ldcData, writerChannels, &bytesInFile, gdcID, nLDCs, metrics, decoderConfig, decoderJobsCh)
-			if bytesInFile > maxFilesize {
+			if bytesInFile > maxFilesize && s.getContext().Err() == nil {
 				//fmt.Printf("bytesInFile: %d, maxFileSize: %d\n", bytesInFile, maxFilesize)
 				subRun++
 				s.metrics.subRunCounter.Set(float64(subRun))
@@ -168,7 +173,6 @@ func readData(s *server, dataChannel chan LDCData, gdcID int, ldcs []duck.LDCCon
 				awaitWriters(opened, expected)
 				bytesInFile = 0
 			}
-			evtCount++
 		}
 	}
 }
@@ -179,11 +183,6 @@ func mountEvent(s *server, eventData *map[int]map[int][]byte, ldcData *LDCData, 
 	runNumber, _ := s.getContext().Value("runNumber").(int)
 	writeOutputEnable, _ := s.getContext().Value("writeOutput").(bool)
 	decode, _ := s.getContext().Value("decode").(bool)
-	decoderConfig, ok := s.getContext().Value("decoderConfig").(duck.DecoderConfiguration)
-	if !ok {
-		message := fmt.Errorf("error getting decoder configuration from context")
-		s.logger.Slog.Error(message.Error())
-	}
 
 	if _, exists := (*eventData)[ldcData.EventID]; !exists {
 		(*eventData)[ldcData.EventID] = make(map[int][]byte)

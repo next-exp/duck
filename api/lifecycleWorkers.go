@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	duck "github.com/jmbenlloch/next_duck/pkg"
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	worker "github.com/jmbenlloch/next_duck/rpc/control"
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
@@ -37,6 +38,14 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	cmd := connect.NewRequest(&worker.WorkerCommand{Slot: t.Slot, RunInstanceId: r.Run.RunInstanceId, ConfigurationRevision: r.Run.ConfigurationRevision, RunNumber: r.Run.RunNumber})
 	var reply *connect.Response[worker.WorkerObservation]
 	var err error
+	// Inspect must also verify the accepted table at handoff and throughout
+	// acquisition. Idle inventory checks and releases have no routing requirement.
+	if method != "release" && r.Run.TriggerRouting != nil && slices.Contains(expected.Requirements, duck.GDCDecoder) {
+		cmd.Msg.TriggerDestinations, err = duck.CompileTriggerRouting(r.Run.TriggerRouting)
+		if err != nil {
+			return workerResult{err: err}
+		}
+	}
 	switch method {
 	case "inspect":
 		reply, err = c.Inspect(call, connect.NewRequest(&worker.InspectRequest{}))
@@ -50,6 +59,9 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	}
 	if reply.Msg.Name != expected.Name || reply.Msg.Role != expected.Role || !validID(reply.Msg.Slot) {
 		return workerResult{err: fmt.Errorf("unexpected worker identity at %s", t.Address)}
+	}
+	if reply.Msg.State == "RUNNING" && cmd.Msg.TriggerDestinations != nil && !slices.Equal(reply.Msg.TriggerDestinations, cmd.Msg.TriggerDestinations) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger routing", expected.Name)}
 	}
 	return workerResult{obs: reply.Msg}
 }
@@ -168,6 +180,12 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 		observeService(s, o)
 		switch {
 		case cleanup:
+			// A writer can fail while draining its final queue after Stop.
+			// Record that failure even if it is first seen on the last Release.
+			if phase == "stopping" && s.Role == "gdc" && o.RunInstanceId == r.Run.RunInstanceId && o.Detail != "" {
+				r.Run.Detail = s.Name + ": " + o.Detail
+				phase = "failing"
+			}
 			if o.State == "INITIALIZED" {
 				t.Released = true
 				if o.RunInstanceId == r.Run.RunInstanceId {

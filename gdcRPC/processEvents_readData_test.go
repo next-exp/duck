@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	duck "github.com/jmbenlloch/next_duck/pkg"
 	"github.com/jmbenlloch/next_duck/gdcRPC/testhelpers"
+	duck "github.com/jmbenlloch/next_duck/pkg"
 )
 
 // ============================================================================
@@ -83,7 +83,7 @@ func TestReadData_BasicEventFlow(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -121,7 +121,7 @@ func TestReadData_ContextCancellation_StopsGracefully(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -167,7 +167,7 @@ func TestReadData_MultipleEvents_ProcessesAll(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -212,7 +212,7 @@ func TestReadData_WriteOutputDisabled_DoesNotCreateFiles(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -277,7 +277,7 @@ func TestReadData_MissingMaxFilesize_LogsError(t *testing.T) {
 	// Act - start readData (should return early due to missing maxFilesize)
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, t.TempDir())
+		readData(s, dataChannel, 1, ldcs, t.TempDir(), [16]int{})
 		done <- true
 	}()
 
@@ -333,7 +333,7 @@ func TestReadData_MissingMetricsChBufferSize_LogsError(t *testing.T) {
 	// Act - start readData (should return early due to missing metrics channel size)
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, t.TempDir())
+		readData(s, dataChannel, 1, ldcs, t.TempDir(), [16]int{})
 		done <- true
 	}()
 
@@ -362,7 +362,7 @@ func TestReadData_DecodeEnabled_LaunchesWorkers(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -396,7 +396,7 @@ func TestReadData_SubRunCounter_InitialValue(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -426,7 +426,7 @@ func TestReadData_EmptyDataChannel_ExitsGracefully(t *testing.T) {
 	// Act - start readData in background without sending any data
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -458,7 +458,7 @@ func TestReadData_DataChannelClosed_HandlesGracefully(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -500,7 +500,7 @@ func TestReadData_MultipleLDCs_AssemblesEvents(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -544,7 +544,7 @@ func TestReadData_CleanupOnContextCancel_VerifiesChannelCloses(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
@@ -588,7 +588,7 @@ func TestReadData_NoLDCs_HandlesGracefully(t *testing.T) {
 	// Act - start readData in background
 	done := make(chan bool)
 	go func() {
-		readData(s, dataChannel, 1, ldcs, tempDir)
+		readData(s, dataChannel, 1, ldcs, tempDir, [16]int{})
 		done <- true
 	}()
 
