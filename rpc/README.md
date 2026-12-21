@@ -356,3 +356,12 @@ after their listeners, connections and configured writers initialize. On failure
 or cancellation, the operation includes stage history and cleanup progress.
 An unreachable worker can keep cleanup pending until ownership is established.
 Final statistics carry an explicit availability flag if a process restarted.
+
+The API checks active runs every 500 ms. A `GetRunControlState` request also
+checks workers while the run is ready or acquiring. DUCK writes the MySQL
+`runInstances.record` JSON immediately on phase changes, worker status or
+readiness changes, and cleanup progress including final counters. If only
+observation times change, it saves a heartbeat on the first check at least
+30 seconds after the last write. The returned `updatedAt` and worker
+`observedAt` timestamps reflect persisted observations. This interval does
+not affect readiness checks, failure detection, or rate sampling.

@@ -21,7 +21,17 @@ import (
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
 )
 
-const preparationTimeout = 90 * time.Second
+const (
+	preparationTimeout   = 90 * time.Second
+	runHeartbeatInterval = 30 * time.Second
+)
+
+// Use the last committed timestamp so client polls, other API processes and
+// restarts all use the same heartbeat. Repair missing or skewed timestamps.
+func runHeartbeatDue(updatedAt string, now time.Time) bool {
+	last, err := time.Parse(time.RFC3339Nano, updatedAt)
+	return err != nil || last.After(now) || now.Sub(last) >= runHeartbeatInterval
+}
 
 type workerResult struct {
 	obs *worker.WorkerObservation
@@ -80,16 +90,27 @@ func checkAvailableWorkers(ctx context.Context, r *runRecord) error {
 	}
 	return nil
 }
-func observeService(s *pb.ServiceObservation, o *worker.WorkerObservation) {
+
+// Report changes to persisted observations, excluding the time of the check.
+// Only release saves final counters. Live rates have their own storage.
+func observeService(s *pb.ServiceObservation, o *worker.WorkerObservation) bool {
+	changed := s.State != o.State || s.Detail != o.Detail ||
+		s.RunInstanceId != o.RunInstanceId || s.ConfigurationRevision != o.ConfigurationRevision ||
+		!slices.Equal(s.ReadyComponents, o.ReadyComponents)
 	s.State = o.State
 	s.Detail = o.Detail
 	s.RunInstanceId = o.RunInstanceId
 	s.ConfigurationRevision = o.ConfigurationRevision
 	s.ObservedAt = timestamp()
 	s.ReadyComponents = o.ReadyComponents
+	return changed
 }
-func (r *runRecord) reconcile(ctx context.Context) string {
+
+// reconcile returns the next phase and whether worker progress needs saving
+// even if the run stays in the same phase.
+func (r *runRecord) reconcile(ctx context.Context) (string, bool) {
 	phase := r.Run.Phase
+	changed := false
 	cleanup := phase == "stopping" || phase == "aborting" || phase == "failing"
 
 	gdcsReady := true
@@ -109,8 +130,12 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 		method := "inspect"
 		switch {
 		case cleanup:
-			if t.Released || t.Slot == "" {
+			if t.Released {
+				continue
+			}
+			if t.Slot == "" {
 				r.Workers[i].Released = true
+				changed = true
 				continue
 			}
 			if phase == "stopping" && role == "gdc" && !ldcsReleased {
@@ -142,10 +167,14 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 	for i, result := range results {
 		s, t := r.Run.Services[i], &r.Workers[i]
 		if result.err != nil {
-			if s.State != "unknown" {
-				r.stage(s.Role+"/"+s.Name, "unknown", result.err.Error())
+			detail := result.err.Error()
+			if s.State != "unknown" || s.Detail != detail {
+				changed = true
 			}
-			s.Detail = result.err.Error()
+			if s.State != "unknown" {
+				r.stage(s.Role+"/"+s.Name, "unknown", detail)
+			}
+			s.Detail = detail
 			s.State = "unknown"
 			s.ObservedAt = timestamp()
 			problem = s.Name + ": " + s.Detail
@@ -165,11 +194,14 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 				r.stage(s.Role+"/"+s.Name, "ready", component)
 			}
 		}
-		observeService(s, o)
+		if observeService(s, o) {
+			changed = true
+		}
 		switch {
 		case cleanup:
 			if o.State == "INITIALIZED" {
 				t.Released = true
+				changed = true
 				if o.RunInstanceId == r.Run.RunInstanceId {
 					s.StatisticsAvailable = true
 					s.Events = o.Events
@@ -200,16 +232,16 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 	if cleanup {
 		for _, t := range r.Workers {
 			if !t.Released {
-				return phase
+				return phase, changed
 			}
 		}
 		switch phase {
 		case "aborting":
-			return "aborted"
+			return "aborted", changed
 		case "failing":
-			return "failed"
+			return "failed", changed
 		default:
-			return "stopped"
+			return "stopped", changed
 		}
 	}
 	created, _ := time.Parse(time.RFC3339Nano, r.Run.CreatedAt)
@@ -218,12 +250,12 @@ func (r *runRecord) reconcile(ctx context.Context) string {
 	}
 	if problem != "" {
 		r.Run.Detail = problem
-		return "failing"
+		return "failing", changed
 	}
 	if allReady && phase != "acquiring" {
-		return "ready"
+		return "ready", changed
 	}
-	return phase
+	return phase, changed
 }
 
 // The common row lock serializes all controllers. Persist idle slots in a
@@ -257,15 +289,21 @@ func (s *DuckAPIServer) advance(ctx context.Context) error {
 		return e
 	}
 	previous := r.Run.Phase
-	phase := r.reconcile(ctx)
+	phase, changed := r.reconcile(ctx)
 	if phase == "ready" {
 		if err := verifyConfiguration(tx, &r); err != nil {
 			phase = "failing"
 			r.Run.Detail = err.Error()
 		}
 	}
+	// Always check ownership, readiness and timeouts. Only the JSON write
+	// can wait when the checks produced no new information.
+	now := time.Now().UTC()
+	if phase == previous && !changed && !runHeartbeatDue(r.Run.UpdatedAt, now) {
+		return tx.Commit()
+	}
 	r.Run.Phase = phase
-	r.Run.UpdatedAt = timestamp()
+	r.Run.UpdatedAt = now.Format(time.RFC3339Nano)
 	terminal := phase == "failed" || phase == "aborted" || phase == "stopped"
 	if phase != previous {
 		r.stage("", phase, r.Run.Detail)

@@ -188,7 +188,7 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 			if e != nil {
 				return nil, e
 			}
-			if r.Run.Phase != "acquiring" || r.reconcile(ctx) != "acquiring" {
+			if !r.stillInPhase(ctx, "acquiring") {
 				return nil, conflict("original acquisition is no longer ready for handoff")
 			}
 		}
@@ -248,7 +248,7 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 				if e := verifyConfiguration(tx, r); e != nil {
 					return nil, e
 				}
-				if phase := r.reconcile(ctx); phase != "ready" {
+				if !r.stillInPhase(ctx, "ready") {
 					return nil, conflict("worker readiness changed before acquisition handoff")
 				}
 				r.Run.Phase = "acquiring"
@@ -391,6 +391,14 @@ func (s *DuckAPIServer) GetRunControlState(ctx context.Context, _ *connect.Reque
 		}
 	}
 	return connect.NewResponse(snap), e
+}
+
+func (r *runRecord) stillInPhase(ctx context.Context, expected string) bool {
+	if r.Run.Phase != expected {
+		return false
+	}
+	phase, _ := r.reconcile(ctx)
+	return phase == expected
 }
 
 func verifyConfiguration(tx *sql.Tx, r *runRecord) error {
