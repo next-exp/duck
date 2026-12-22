@@ -237,6 +237,84 @@ await runLifecycle.stopRunInstance({
 })
 ```
 
+### Routing decoded output for a run
+
+An external controller can supply `triggerRouting` when preparing a run. In this example the GDCs route calibration code 3 to `trg0` and physics codes 1 and 9 to `trg1` and `trg2`.
+
+```typescript
+const started = await runLifecycle.prepareRun({
+  requestId: crypto.randomUUID(),
+  expectedIdleRevision: idle.revision,
+  triggerRouting: { trg0Codes: [3], trg1Codes: [1], trg2Codes: [9] },
+})
+```
+
+- A nonempty list selects that file stream when decoded output is enabled. Multiple compatible raw codes can share a stream. Every assigned code must be unique and in 0–15. An explicit empty mapping is invalid.
+- Omit `triggerRouting` to use the saved decoder settings. Unsplit defaults send all codes to `trg0`. Split defaults send the two configured codes to `trg1` and `trg2`.
+- DUCK saves the effective mapping and `triggerRoutingSource` (`next-daq` for explicit routes, `database-defaults` for omitted routes) with the run instance. Reusing the request ID requires the original precondition and same explicit code sets or the same omission. A new mapping requires a new run.
+- Upgrade decoding GDCs before the coordinator. They must confirm the assigned routing before DUCK reports readiness. Compare the returned acquisition mapping with the requested routes before calling `ClaimAcquisition` and starting hardware.
+- `GetRunInstance({runInstanceId: started.runInstanceId})` retrieves the frozen routing after Stop. Older records can lack this information. Leave their routing unknown.
+
+### Interpreting PMT and BF trigger hits
+
+`PrepareRun` accepts four `triggerLinks` entries in trigger bitmap order.
+Each entry covers 12 trigger slots. For example, this request selects BF
+high gain on link 0 slots 8 and 9 and enables SUM on link 1.
+
+```json
+{
+  "triggerLinks": [
+    {"highGainMask": 768},
+    {"sum": true},
+    {},
+    {}
+  ]
+}
+```
+
+The low 12 bits of register 0x15 select the BF gain for each slot.
+`sum` is register 0x10 bit 15 on PMT or BF cards. When set, a slot 11 hit
+marks the link in `/Trigger/sum` even without a waveform. All other hits
+use the individual sensor mapping in `/Trigger/events`. File routing
+remains independent of these settings.
+
+A supplied list must contain exactly four entries. Use `{}` for an unused
+link. An omitted or empty list selects the standalone defaults of BF low
+gain and SUM off. The GDC log and run history warn that these assumptions
+can misidentify hits. Older records have no link source.
+
+DUCK stores the list and `triggerLinksSource` (`next-daq` or
+`decoder-defaults`) with the instance and returns them in routing history.
+Retries must preserve the same list, including its order. Each decoding GDC
+must confirm explicit settings before handoff and use them for every file.
+
+### Selecting SiPM channels for a run
+
+Supply `sipmReadout` independently of `triggerRouting`. This example selects channels 0 and 63 of FEB 0 and all channels of FEB 2. Trigger routing uses the saved defaults.
+
+```typescript
+const started = await runLifecycle.prepareRun({
+  requestId: crypto.randomUUID(),
+  expectedIdleRevision: idle.revision,
+  sipmReadout: {
+    febs: [
+      { febId: 0, channelMask: '8000000000000001' },
+      { febId: 2, channelMask: 'FFFFFFFFFFFFFFFF' },
+    ],
+  },
+})
+```
+
+- FEB IDs must be unique and in 0–55. Each mask contains exactly 16 hexadecimal digits, with channel 0 in the least significant bit. DUCK stores uppercase masks in ascending FEB order. A zero mask disables that FEB. An explicit `sipmReadout: { febs: [] }` selects no SiPM channels and skips mapping lookup.
+- With `noDB`, `readSiPMs` and `writeData` enabled, a supplied layout fixes rows in ascending electronics ID order, computed as `(febId + 1) * 1000 + channel`. Suppressed rows contain zeros. Every decoding GDC confirms the reserved layout before readiness.
+- `GetRunInstance` and `GetRunRoutingHistory` return the reserved `sipmReadout` and `sipmReadoutSource` (`next-daq` for explicitly supplied layouts). A retry must supply the same FEB masks or repeat the original omission.
+
+#### Standalone starts
+
+Omit `sipmReadout` for standalone unsuppressed SiPM output. Preparation succeeds without a channel mapping in `noDB` mode. Each HDF5 writer derives its electronics IDs from the first event and checks that subsequent events have the same IDs and sample count.
+
+A zero-suppressed SiPM packet may omit any number of channels. Without an explicit layout, the writer rejects that event before appending it, even if it is the first event or has no hits. DUCK stops acquisition and keeps the current output under its `.incomplete` name. For zero-suppressed output, use a coordinated start with the FEB layout or select sensor ordering with a valid run mapping. Decoding without HDF5 output does not require the layout.
+
 ## Service Architecture
 
 ```
@@ -341,6 +419,7 @@ The worker service is `rpcControl.LifecycleWorkerV2`.
 | AbortPreparation | New request UUID and displayed preparing instance UUID | Targeted cleanup operation |
 | GetOperation | Original request UUID | Recorded operation outcome |
 | GetRunInstance | Run instance UUID | Original run, worker observations and final counter availability |
+| GetRunRoutingHistory | Positive run number | Up to 20 newest matching instance IDs, run numbers, phases, creation times, trigger routes and SiPM layouts with their sources |
 
 A fresh client first calls GetRunControlState with an empty message. An operator
 can start from idle or stop or abort the displayed instance from any browser.

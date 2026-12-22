@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ func createTestServerForFileCloser() *server {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &server{
 		ctx:            ctx,
+		runActiveCond:  sync.NewCond(&sync.Mutex{}),
 		cancelCtx:      cancel,
 		configFilename: "test_config.yml",
 		serverName:     "test_server",
@@ -30,19 +32,15 @@ func TestCreateFileCloserChannels(t *testing.T) {
 
 	// Assert
 	require.NotNil(t, channels.EvtReceived)
-	require.NotNil(t, channels.EvtDecoded)
 	require.NotNil(t, channels.EvtWritten)
 	require.NotNil(t, channels.EvtWithError)
-	require.NotNil(t, channels.DataEnd)
 	require.NotNil(t, channels.CloseFiles)
 
 	// Verify channel buffer sizes
 	assert.Equal(t, 100, cap(channels.EvtReceived))
-	assert.Equal(t, 100, cap(channels.EvtDecoded))
 	assert.Equal(t, 100, cap(channels.EvtWritten))
 	assert.Equal(t, 100, cap(channels.EvtWithError))
-	assert.Equal(t, 100, cap(channels.DataEnd))
-	assert.Equal(t, 100, cap(channels.CloseFiles))
+	assert.Zero(t, cap(channels.CloseFiles))
 }
 
 func TestFileCloser_AllEventsProcessed_ClosesImmediately(t *testing.T) {
@@ -61,9 +59,8 @@ func TestFileCloser_AllEventsProcessed_ClosesImmediately(t *testing.T) {
 
 	// Act - send one event through the complete pipeline
 	channels.EvtReceived <- 1
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	// Assert - should close immediately
 	select {
@@ -73,7 +70,7 @@ func TestFileCloser_AllEventsProcessed_ClosesImmediately(t *testing.T) {
 		t.Fatal("Expected file to close but timed out")
 	}
 
-	// Verify we got both close signals (one for each trigger)
+	// The broadcast wakes every reader, including later readers.
 	select {
 	case <-channels.CloseFiles:
 		// Expected - second close signal
@@ -108,8 +105,8 @@ func TestFileCloser_MultipleEvents_WaitsForAll(t *testing.T) {
 	// Give it a moment for events to be processed
 	time.Sleep(10 * time.Millisecond)
 
-	// Send DataEnd but not all events are processed yet
-	channels.DataEnd <- true
+	// Send end of input but not all events are processed yet
+	close(channels.EvtReceived)
 
 	// Give it a moment - should not close yet
 	select {
@@ -120,9 +117,7 @@ func TestFileCloser_MultipleEvents_WaitsForAll(t *testing.T) {
 	}
 
 	// Now process events
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
-	channels.EvtDecoded <- 2
 	channels.EvtWritten <- 2
 
 	// Give it a moment to process
@@ -137,7 +132,6 @@ func TestFileCloser_MultipleEvents_WaitsForAll(t *testing.T) {
 	}
 
 	// Process last event
-	channels.EvtDecoded <- 3
 	channels.EvtWritten <- 3
 
 	// Assert - now should close
@@ -163,17 +157,15 @@ func TestFileCloser_EventsWithErrors_CountedCorrectly(t *testing.T) {
 	channels.EvtReceived <- 1
 	channels.EvtReceived <- 2
 	channels.EvtReceived <- 3
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	// Event 1: decoded and written successfully
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
 
 	// Event 2: has error (not decoded or written)
 	channels.EvtWithError <- 2
 
 	// Event 3: decoded and written successfully
-	channels.EvtDecoded <- 3
 	channels.EvtWritten <- 3
 
 	// Assert - should close now (received=3, decoded=2, written=2, error=1)
@@ -205,14 +197,13 @@ func TestFileCloser_AllErrorEvents_ClosesImmediately(t *testing.T) {
 	// Act - send events that all error
 	channels.EvtReceived <- 1
 	channels.EvtReceived <- 2
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	channels.EvtWithError <- 1
 	channels.EvtWithError <- 2
 
 	// Assert - should close immediately
 	// received=2, decoded=0, written=0, error=2
-	// (received == decoded + error) && (decoded == written) => (2 == 0+2) && (0 == 0) => true
 	select {
 	case <-channels.CloseFiles:
 		// Expected
@@ -231,8 +222,8 @@ func TestFileCloser_NoEvents_ClosesOnDataEnd(t *testing.T) {
 	// Start fileCloser in goroutine
 	go fileCloser(s, channels, subRun, timeout)
 
-	// Act - send DataEnd with no events
-	channels.DataEnd <- true
+	// Act - send end of input with no events
+	close(channels.EvtReceived)
 
 	// Assert - should close immediately (no events to wait for)
 	select {
@@ -244,7 +235,7 @@ func TestFileCloser_NoEvents_ClosesOnDataEnd(t *testing.T) {
 }
 
 func TestFileCloser_EventsBeforeDataEnd_WaitsCorrectly(t *testing.T) {
-	// Setup - test that events sent before DataEnd are tracked
+	// Setup - test that events sent before end of input are tracked
 	s := createTestServerForFileCloser()
 	channels := createFileCloserChannels(10)
 	subRun := 0
@@ -253,17 +244,15 @@ func TestFileCloser_EventsBeforeDataEnd_WaitsCorrectly(t *testing.T) {
 	// Start fileCloser in goroutine
 	go fileCloser(s, channels, subRun, timeout)
 
-	// Act - process events before sending DataEnd
+	// Act - process events before sending end of input
 	channels.EvtReceived <- 1
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
 
 	channels.EvtReceived <- 2
-	channels.EvtDecoded <- 2
 	channels.EvtWritten <- 2
 
 	// Now signal end
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	// Assert - should close immediately since all events already processed
 	select {
@@ -290,14 +279,11 @@ func TestFileCloser_OutOfOrderProcessing_HandledCorrectly(t *testing.T) {
 	channels.EvtReceived <- 3
 
 	// Process in different order
-	channels.EvtDecoded <- 3
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
 	channels.EvtWritten <- 3
-	channels.EvtDecoded <- 2
 	channels.EvtWritten <- 2
 
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	// Assert - should close (order doesn't matter, just counts)
 	select {
@@ -323,13 +309,12 @@ func TestFileCloser_RealTimeout_ForceCloses(t *testing.T) {
 		done <- true
 	}()
 
-	// Act - send DataEnd with incomplete events (missing one event)
+	// Act - send end of input with incomplete events (missing one event)
 	channels.EvtReceived <- 1
 	channels.EvtReceived <- 2
-	channels.DataEnd <- true
+	close(channels.EvtReceived)
 
 	// Process only first event
-	channels.EvtDecoded <- 1
 	channels.EvtWritten <- 1
 
 	// Second event never completes - should trigger timeout
@@ -342,7 +327,7 @@ func TestFileCloser_RealTimeout_ForceCloses(t *testing.T) {
 		t.Fatal("Expected file to close after timeout")
 	}
 
-	// Should get second close signal
+	// The same broadcast applies on timeout.
 	select {
 	case <-channels.CloseFiles:
 		// Expected - second close signal
@@ -350,6 +335,8 @@ func TestFileCloser_RealTimeout_ForceCloses(t *testing.T) {
 		t.Fatal("Expected second close signal after timeout")
 	}
 
+	require.True(t, channels.incomplete.Load())
+	require.ErrorIs(t, s.ctx.Err(), context.Canceled)
 	// Wait for fileCloser to finish
 	select {
 	case <-done:

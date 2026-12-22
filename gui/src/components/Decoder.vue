@@ -209,6 +209,7 @@ onMounted(() => {
         <div class="flex flex-wrap border min-w-screen-lg rounded-lg bg-violet-50 p-4 my-2">
           <div class="flex flex-col gap-2">
             <h3 class="px-3 text-xl font-bold">Trigger configuration</h3>
+            <p class="px-3 text-sm max-w-lg">Split trigger and trigger codes apply to runs started without an explicit routing request. NEXT DAQ can supply a separate routing for each run.</p>
             <div class="flex flex-wrap gap-2">
               <div class="form-control mx-2 w-40">
                 <label class="label" :for="`decoder-external-trigger`">
@@ -371,7 +372,10 @@ onMounted(() => {
               </div>
             </div>
             <p id="decoder-order-help" class="mx-2 text-sm">
-              When checked, HDF5 stores observed channels in electronics ID order with sensor ID −1.
+              When checked, HDF5 stores channels in electronics ID order with sensor ID −1.
+              Standalone runs use the SiPM channels in the first unsuppressed event of each file.
+              To write zero-suppressed SiPM data, start through NEXT DAQ so it supplies the FEB layout.
+              Without that layout, the first zero-suppressed SiPM event stops acquisition and leaves the file incomplete.
               When unchecked, the decoder maps channels to sensor IDs and sorts by sensor ID.
               Both modes require the decoder database for FEC bases and Huffman codes.
             </p>

@@ -16,9 +16,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	duck "github.com/jmbenlloch/next_duck/pkg"
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
 	worker "github.com/jmbenlloch/next_duck/rpc/control"
 	"github.com/jmbenlloch/next_duck/rpc/control/controlconnect"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
@@ -47,6 +49,24 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	cmd := connect.NewRequest(&worker.WorkerCommand{Slot: t.Slot, RunInstanceId: r.Run.RunInstanceId, ConfigurationRevision: r.Run.ConfigurationRevision, RunNumber: r.Run.RunNumber})
 	var reply *connect.Response[worker.WorkerObservation]
 	var err error
+	// Inspect must also verify the accepted table at handoff and throughout
+	// acquisition. Idle inventory checks and releases have no routing requirement.
+	if method != "release" && slices.Contains(expected.Requirements, duck.GDCDecoder) {
+		if r.Run.TriggerRouting != nil {
+			cmd.Msg.TriggerDestinations, err = duck.CompileTriggerRouting(r.Run.TriggerRouting)
+			if err != nil {
+				return workerResult{err: err}
+			}
+		}
+		cmd.Msg.TriggerLinks, err = duck.CompileTriggerLinks(r.Run.TriggerLinks)
+		if err != nil {
+			return workerResult{err: err}
+		}
+		cmd.Msg.SipmReadout, err = duck.CompileSipmReadout(r.Run.SipmReadout)
+		if err != nil {
+			return workerResult{err: err}
+		}
+	}
 	switch method {
 	case "inspect":
 		reply, err = c.Inspect(call, connect.NewRequest(&worker.InspectRequest{}))
@@ -60,6 +80,15 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	}
 	if reply.Msg.Name != expected.Name || reply.Msg.Role != expected.Role || !validID(reply.Msg.Slot) {
 		return workerResult{err: fmt.Errorf("unexpected worker identity at %s", t.Address)}
+	}
+	if reply.Msg.State == "RUNNING" && cmd.Msg.TriggerDestinations != nil && !slices.Equal(reply.Msg.TriggerDestinations, cmd.Msg.TriggerDestinations) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger routing", expected.Name)}
+	}
+	if reply.Msg.State == "RUNNING" && len(cmd.Msg.TriggerLinks) > 0 && !duck.EqualTriggerLinks(cmd.Msg.TriggerLinks, reply.Msg.TriggerLinks) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger links", expected.Name)}
+	}
+	if reply.Msg.State == "RUNNING" && cmd.Msg.SipmReadout != nil && !proto.Equal(cmd.Msg.SipmReadout, reply.Msg.SipmReadout) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved SiPM readout", expected.Name)}
 	}
 	return workerResult{obs: reply.Msg}
 }
@@ -199,6 +228,12 @@ func (r *runRecord) reconcile(ctx context.Context) (string, bool) {
 		}
 		switch {
 		case cleanup:
+			// A writer can fail while draining its final queue after Stop.
+			// Record that failure even if it is first seen on the last Release.
+			if phase == "stopping" && s.Role == "gdc" && o.RunInstanceId == r.Run.RunInstanceId && o.Detail != "" {
+				r.Run.Detail = s.Name + ": " + o.Detail
+				phase = "failing"
+			}
 			if o.State == "INITIALIZED" {
 				t.Released = true
 				changed = true

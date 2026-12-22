@@ -36,25 +36,22 @@ Events are distributed to GDCs via round-robin from LDCs, so each GDC receives ~
 │  │        Event Builder (processEvents.go)             │        │
 │  │  - Collects data from all LDCs per event            │        │
 │  │  - Assembles complete detector events               │        │
-│  └────┬────────────────┬────────────────┬──────────────┘        │
-│       │                │                │                        │
-│       v                v                v                        │
-│  ┌─────────┐    ┌────────────┐    ┌────────────┐              │
-│  │ Binary  │    │  Decoder   │    │  Decoder   │              │
-│  │ Writer  │    │  (Trg 1)   │    │  (Trg 2)   │              │
-│  │         │    │  Workers   │    │  Workers   │              │
-│  └────┬────┘    └─────┬──────┘    └─────┬──────┘              │
-│       │               │                  │                      │
-│       v               v                  v                      │
-│  ┌─────────┐    ┌──────────┐      ┌──────────┐                │
-│  │ .rd     │    │ HDF5     │      │ HDF5     │                │
-│  │ (raw)   │    │ (Trg 1)  │      │ (Trg 2)  │                │
-│  └─────────┘    └──────────┘      └──────────┘                │
+│  └────┬─────────────────────┬─────────────────────────┘        │
+│       v                     v                                   │
+│  ┌─────────┐    ┌─────────────────────────────────────┐        │
+│  │ Binary  │    │  Shared decoder worker pool         │        │
+│  │ writer  │    │  Output lookup by FPGA code         │        │
+│  └────┬────┘    └───┬─────────────┬─────────────┬─────┘        │
+│       v             v             v             v               │
+│  ┌─────────┐    ┌────────┐    ┌────────┐    ┌────────┐         │
+│  │ .rd     │    │ HDF5   │    │ HDF5   │    │ HDF5   │         │
+│  │ (raw)   │    │ trg0   │    │ trg1   │    │ trg2   │         │
+│  └─────────┘    └────────┘    └────────┘    └────────┘         │
 │                                                                 │
 │  ┌────────────────────────────────────────────────────┐        │
 │  │       File Closer Coordinator (fileCloser.go)       │        │
-│  │  - Ensures all events written before closing        │        │
-│  │  - Tracks: received, decoded, written, errored      │        │
+│  │  - Waits for a write or error for each event        │        │
+│  │  - Closes all active streams together              │        │
 │  └────────────────────────────────────────────────────┘        │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -108,70 +105,88 @@ The DUCK configuration database and the decoder database serve separate purposes
 | `no_db` | Channel selection and order | Sensor IDs in HDF5 |
 |---|---|---|
 | 0 | Use the run's electronics-to-sensor mapping and order by sensor ID | Mapped sensor IDs |
-| 1 | Order the observed channels by electronics ID | −1 (unassigned) |
+| 1 | Order channels by electronics ID | −1 (unassigned) |
 
 Both modes require the run's `HuffmanCodesPmt` and `HuffmanCodesSipm`
 tables for compressed data and `FecElecIDBase` for PMT and fiber electronics
-IDs. The pinned decoder also queries `ChannelMapping` joined to
-`ChannelPosition` in both modes. Keep all five tables readable. No
-detector-specific environment setting is required. Changing `no_db`
-can change the shape and order of waveform and trigger datasets.
+IDs. Only sensor ordering reads `ChannelMapping` and `ChannelPosition`.
+Connection and lookup errors for required tables fail preparation.
 
-Connection and lookup errors fail preparation. A successful query may still
-return an empty or incomplete set of rows for the run.
+#### SiPM readout and zero suppression
+
+Every decoding GDC confirms any explicit `sipmReadout` selection before
+readiness. Sensor ordering keeps the run database mapping. With `no_db=1`,
+`read_sipms=1` and `write_data=1`, the following rules apply.
+
+- With an explicit layout, bit 0 selects channel 0 of each FEB. Rows follow
+  electronics ID order, `(febId + 1) * 1000 + channel`. The selection applies
+  to every stream and rotated file. Empty selections and all-zero masks
+  disable SiPM rows.
+- Without a layout, standalone runs can start and write unsuppressed SiPM
+  data. The first event in each file determines the row order. A change of
+  channel IDs or sample count fails the write. A zero-suppressed SiPM event
+  also fails the write before any append, stops acquisition and leaves
+  the file incomplete. Start through NEXT DAQ to supply a layout for these events.
+
+With a fixed layout, suppressed channels are zero-filled. Even when the first event is fully
+suppressed, the paired SiPM links provide the waveform length. The decoder
+flags an incomplete link pair as an event error, and the GDC discards that
+event and counts it. A waveform outside the selection, or an event missing
+both SiPM data and the window header when rows are required, fails the write
+and leaves the subrun incomplete.
 
 After a test run with known events, check `gdc_decoder_error_count` and
 read back `/Run/events` and the waveforms in each output file. GDC event
 counts can include events that decoding discarded.
 
-#### Event Decoding (`decodeEvent()`)
+#### Per-run trigger routing
 
-1. Reads event header
-2. Parses GDC payload
-3. Routes to appropriate HDF5 writer channel based on trigger type:
-   - Type 1 (Calibration): `decodedTrg1Ch`
-   - Type 2 (Physics): `decodedTrg2Ch`
+The shared decoder worker pool routes events using the four-bit FPGA trigger
+code. Each decoding GDC confirms the run's destination table before readiness.
+One HDF5 queue and writer opens for each populated stream when decoded output
+is enabled. In this example the caller requests three independent streams.
 
-#### HDF5 Writing (`decodedWriter()`)
-
-```go
-// File naming: run_{run}_{subrun}_ldc{id}_trg{trigger}.waveforms.h5
-// Example: run_12345_0_ldc1_trg1.waveforms.h5
-
-writer := decoder.NewWriter(filename)
-writer.WriteEvent(event)  // Writes waveforms with Blosc compression
-```
-
-#### Worker Pool (`launchDecoderWorkers()`)
-
-- Configurable number of workers per trigger type
-- Parallel processing for high throughput
-- Separate pools for Type 1 and Type 2 events
-
-### File Closer Coordination (`fileCloser.go`)
-
-Ensures data integrity during file closing:
-
-```go
-type FileCloserChannels struct {
-    Received chan int    // Events received from LDCs
-    Decoded  chan int    // Events decoded successfully
-    Written  chan int    // Events written to disk
-    Errored  chan int    // Events with errors
+```json
+{
+  "triggerRouting": {
+    "trg0Codes": [3],
+    "trg1Codes": [1],
+    "trg2Codes": [9]
+  }
 }
 ```
 
-Algorithm:
-1. Tracks all events in processing pipeline
-2. Waits for all channels to report completion
-3. Closes files only when all events accounted for
-4. Timeout fallback for error recovery
+A code 3 event in run 12345, subrun 0, on GDC 1 goes to
+`run_12345_0000_ldc1_trg0.waveforms.h5`. Its `/Trigger/trigger` entry retains
+the value 3. Empty lists disable their writers. Multiple codes can share a
+writer if their waveforms have compatible dimensions. Every rotation reuses
+the same routing.
+
+When the caller omits `triggerRouting`, DUCK uses the saved decoder defaults.
+With splitting off, every code goes to `trg0`. With splitting on, the two
+configured codes go to `trg1` and `trg2`, respectively.
+
+### File closure and recovery
+
+For each admitted event the decoder or writer reports one terminal outcome.
+At rotation and Stop the closer waits for those outcomes, then wakes all
+writers, including those with no events. An unmapped code, incompatible
+waveform geometry, write failure or drain timeout stops acquisition and
+leaves that subrun's decoded outputs with a `.incomplete` suffix.
+
+The GDC publishes each successfully closed HDF5 file using a same-directory
+hard link, then removes the staging link. Use a filesystem that supports hard
+links. Existing output and staging paths are protected against overwrite.
+If the initial subrun admits no events at all, its unused staging files
+are removed so preparation can be retried with the same run number.
+Once any event is admitted, even empty streams are kept.
+Investigate and preserve incomplete files before reusing a filename.
 
 ### I/O Operations (`io.go`)
 
 - **`openFile()`**: Creates output file with proper naming
 - **`writeBinaryData()`**: Writes bytes and records Prometheus metrics
-- **`openHDF5File()`**: Opens HDF5 file for decoded data
+- **`openDecodedWriter()`**: Opens HDF5 file for decoded data
 
 ## Data Format
 
@@ -239,17 +254,11 @@ Event ID tracking detects missing events:
 - Missing events logged and reported
 - Processing continues with next valid event
 
-### Write Failures
-
-- File closer tracks errored events
-- Timeout mechanism prevents hangs
-- Partial files cleaned up on error
-
 ### Decoder Errors
 
-- Worker pool continues processing other events
-- Failed events reported to file closer
-- HDF5 file integrity maintained
+A malformed event is counted as a decoder error and reported to the closer.
+A routing or writer failure also stops the worker. Run statistics include
+both event assembly and decoder errors. Prometheus retains separate counts.
 
 ## Configuration
 
@@ -260,7 +269,7 @@ writeOutputEnable: true          # Enable binary writing
 decoder:
   writeData: true                # Enable HDF5 writing
   decode: true                   # Enable online decoding
-  nWorkers: 10                   # Decoder workers per trigger
+  nWorkers: 10                   # Decoder workers across streams
   bufferSize: 1000               # Event buffer size
 ```
 

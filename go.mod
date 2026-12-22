@@ -14,7 +14,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/magefile/mage v1.15.0
 	github.com/melbahja/goph v1.4.0
-	github.com/next-exp/decoder_go v0.0.0-20260709173006-60fb7e73e067
+	github.com/next-exp/decoder_go v0.0.0-20261222205446-1043c0fe2cdf
+	github.com/next-exp/hdf5-go v0.0.0-20261222075449-59f1a8f54c66
 	github.com/ory/dockertest/v3 v3.12.0
 	github.com/prometheus-community/pro-bing v0.3.0
 	github.com/prometheus/client_golang v1.20.5
@@ -59,7 +60,6 @@ require (
 	github.com/moby/sys/user v0.3.0 // indirect
 	github.com/moby/term v0.5.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/next-exp/hdf5-go v0.0.0-20250408164249-b468a9f82d4b // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.0 // indirect
 	github.com/opencontainers/runc v1.2.3 // indirect

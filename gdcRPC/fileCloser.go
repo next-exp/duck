@@ -2,83 +2,68 @@ package main
 
 import (
 	"fmt"
+	"sync/atomic"
 	"time"
 )
 
 type FileCloserChannels struct {
 	EvtReceived  chan int
-	EvtDecoded   chan int
 	EvtWritten   chan int
 	EvtWithError chan int
-	DataEnd      chan bool
-	CloseFiles   chan bool
+	CloseFiles   chan struct{}
+	incomplete   *atomic.Bool
+	admitted     *atomic.Bool
 }
 
-func fileCloser(
-	s *server,
-	channels FileCloserChannels,
-	subRun int,
-	timeoutDuration time.Duration,
-) {
-	events := make([]int, 0)
-	eventsDecoded := make([]int, 0)
-	eventsWritten := make([]int, 0)
-	eventsWithError := make([]int, 0)
-	dataEnded := false
+// Each admitted event ends exactly once, in either the decoder or a writer.
+// A late worker must not block after the subrun's drain timeout.
+func (c FileCloserChannels) finish(eventID int, success bool) {
+	ch := c.EvtWithError
+	if success {
+		ch = c.EvtWritten
+	}
+	select {
+	case ch <- eventID:
+	case <-c.CloseFiles:
+	}
+}
 
-	closeTimer := time.NewTimer(10 * time.Second)
-	closeTimer.Stop()
-
-	loop := true
-
-	// Wait for events to be written
-	for loop {
+func fileCloser(s *server, c FileCloserChannels, subRun int, timeout time.Duration) {
+	// Closing the channel broadcasts to every active writer, including those
+	// that received no events. The producer closes EvtReceived after its last
+	// submission, so all buffered admissions are counted before checking totals.
+	defer close(c.CloseFiles)
+	var pending int
+	var deadline <-chan time.Time
+	for c.EvtReceived != nil || pending != 0 {
 		select {
-		case evt := <-channels.EvtReceived:
-			events = append(events, evt)
-		case evt := <-channels.EvtDecoded:
-			eventsDecoded = append(eventsDecoded, evt)
-		case evt := <-channels.EvtWritten:
-			eventsWritten = append(eventsWritten, evt)
-		case evt := <-channels.EvtWithError:
-			eventsWithError = append(eventsWithError, evt)
-		case <-channels.DataEnd:
-			dataEnded = true
-			closeTimer.Reset(timeoutDuration)
-		case <-closeTimer.C:
-			// After timeout once the last event has been received, close the files
-			message := fmt.Sprintf("Possible event loss at file %d, file was closed after timeout", subRun)
-			s.logger.NonStoppingError(message)
-			// Send two times, one for each trigger
-			channels.CloseFiles <- true
-			channels.CloseFiles <- true
-			loop = false
-		}
-
-		if dataEnded {
-			nEvents := len(events)
-			nEventsDecoded := len(eventsDecoded)
-			nEventsWritten := len(eventsWritten)
-			nEventsWithError := len(eventsWithError)
-
-			if (nEvents == (nEventsDecoded + nEventsWithError)) && (nEventsDecoded == nEventsWritten) {
-				// Send two times, one for each trigger
-				channels.CloseFiles <- true
-				channels.CloseFiles <- true
-				break
+		case _, ok := <-c.EvtReceived:
+			if ok {
+				c.admitted.Store(true)
+				pending++
+			} else {
+				c.EvtReceived = nil
+				deadline = time.After(timeout)
 			}
+		case <-c.EvtWritten:
+			pending--
+		case <-c.EvtWithError:
+			pending--
+		case <-deadline:
+			c.incomplete.Store(true)
+			s.stopOnLocalError(fmt.Sprintf("subrun %d timed out with %d pending events; leaving output incomplete", subRun, pending))
+			return
 		}
 	}
 }
 
 func createFileCloserChannels(chSize int) FileCloserChannels {
-	fileCloser := FileCloserChannels{
+	return FileCloserChannels{
 		EvtReceived:  make(chan int, chSize),
-		EvtDecoded:   make(chan int, chSize),
 		EvtWritten:   make(chan int, chSize),
 		EvtWithError: make(chan int, chSize),
-		DataEnd:      make(chan bool, chSize),
-		CloseFiles:   make(chan bool, max(2, chSize)),
+		CloseFiles:   make(chan struct{}),
+		incomplete:   new(atomic.Bool),
+		admitted:     new(atomic.Bool),
 	}
-	return fileCloser
 }

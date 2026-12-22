@@ -84,7 +84,14 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		s.ctx = context.WithValue(s.ctx, "decoderConfig", configuration.Decoder)
 		s.ctxMutex.Unlock()
 
+		var destinations [16]int
 		if gdcConfiguration.Decode {
+			destinations, err = attempt.TriggerDestinations(configuration)
+			if err != nil {
+				s.stopOnLocalError("invalid trigger routing: " + err.Error())
+				s.setState(duck.INITIALIZED)
+				continue
+			}
 			if err := setupDecoder(s, configuration.RunNumber); err != nil {
 				s.stopOnLocalError(err.Error())
 				s.setState(duck.INITIALIZED)
@@ -156,7 +163,7 @@ func gdcServer(s *server, configFilename string, serverName string) {
 		}()
 		go func() {
 			defer wg.Done()
-			readData(s, dataChannel, gdcConfiguration.ID, configuration.LDCs, gdcConfiguration.Path)
+			readData(s, dataChannel, gdcConfiguration.ID, configuration.LDCs, gdcConfiguration.Path, destinations)
 		}()
 		go func() {
 			defer wg.Done()

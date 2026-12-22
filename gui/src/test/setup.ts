@@ -14,6 +14,7 @@ config.global.stubs = {
 // For tests needing specific data, use fixtures from '@/test/fixtures/stores'
 const mockLifecycle = {
   getRunControlState: vi.fn(),
+  getRunRoutingHistory: vi.fn(),
   prepareRun: vi.fn(),
   stopRunInstance: vi.fn(),
   abortPreparation: vi.fn(),

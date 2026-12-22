@@ -15,11 +15,37 @@ service RunLifecycleV2 {
   rpc AbortPreparation(TargetRequest) returns (RunOperation) {}
   rpc GetOperation(OperationQuery) returns (RunOperation) {}
   rpc GetRunInstance(InstanceQuery) returns (Acquisition) {}
+  rpc GetRunRoutingHistory(GetRunRoutingHistoryRequest) returns (GetRunRoutingHistoryResponse) {}
 }
 message StateQuery {}
+// Each list names one output stream. Empty lists disable that writer.
+// Every assigned FPGA code must be unique across all lists and within 0..15.
+message TriggerRouting {
+  repeated uint32 trg0_codes = 1;
+  repeated uint32 trg1_codes = 2;
+  repeated uint32 trg2_codes = 3;
+}
+message SipmFeb {
+  uint32 feb_id = 1; // Zero-based FEB number, 0..55.
+  string channel_mask = 2; // 16 hex digits. The least significant bit selects channel 0.
+}
+message SipmReadout {
+  repeated SipmFeb febs = 1;
+}
+// Hardware settings for one of the four 12-slot trigger links.
+message TriggerLink {
+  uint32 high_gain_mask = 1; // BF register 0x15, low 12 bits.
+  bool sum = 2; // Register 0x10 bit 15 replaces slot 11 on PMT or BF.
+}
 message PrepareRequest {
   string request_id = 1;
   string expected_idle_revision = 2;
+  // Only omission selects the saved decoder defaults. An empty map is invalid.
+  TriggerRouting trigger_routing = 3;
+  // Empty selects no channels. Omit for standalone unsuppressed no_db output.
+  SipmReadout sipm_readout = 4;
+  // Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+  repeated TriggerLink trigger_links = 5;
 }
 message TargetRequest {
   string request_id = 1;
@@ -30,6 +56,14 @@ message OperationQuery {
 }
 message InstanceQuery {
   string run_instance_id = 1;
+}
+message GetRunRoutingHistoryRequest {
+  int32 run_number = 1;
+}
+message GetRunRoutingHistoryResponse {
+  // At most 20 instances, newest first. Only identity, phase, creation time
+  // and recorded trigger routing, trigger links and SiPM readout are included.
+  repeated Acquisition runs = 1;
 }
 message RunOperation {
   string request_id = 1;
@@ -81,6 +115,14 @@ message Acquisition {
   repeated StageEvent stages = 10;
   string ready_at = 11;
   string finished_at = 12;
+  // Frozen at reservation, absent on historical runs predating routing.
+  TriggerRouting trigger_routing = 13;
+  string trigger_routing_source = 14;
+  SipmReadout sipm_readout = 15;
+  string sipm_readout_source = 16;
+  // Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+  repeated TriggerLink trigger_links = 17;
+  string trigger_links_source = 18;
 }
 message ControlSnapshot {
   string revision = 1;

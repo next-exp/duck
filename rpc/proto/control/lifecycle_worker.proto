@@ -8,12 +8,32 @@ service LifecycleWorkerV2 {
   rpc Release(WorkerCommand) returns (WorkerObservation) {}
 }
 message InspectRequest {}
+// The coordinator supplies a canonical, sorted snapshot. Keep zero masks
+// and distinguish an empty readout from a missing readout.
+message SipmFeb {
+  uint32 feb_id = 1;
+  fixed64 channel_mask = 2;
+}
+message SipmReadout {
+  repeated SipmFeb febs = 1;
+}
+// Hardware settings for one of the four 12-slot trigger links.
+message TriggerLink {
+  uint32 high_gain_mask = 1; // BF register 0x15, low 12 bits.
+  bool sum = 2; // Register 0x10 bit 15 replaces slot 11 on PMT or BF.
+}
 message WorkerCommand {
   string run_instance_id = 1;
   int32 run_number = 2;
   string configuration_revision = 3;
   // Unique idle slot observed before dispatch. Invalidated by release or reboot.
   string slot = 4;
+  // For decoding GDCs, one destination per four-bit trigger code.
+  // -1 means unassigned, 0..2 identify the corresponding output stream.
+  repeated sint32 trigger_destinations = 5;
+  SipmReadout sipm_readout = 6;
+  // Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+  repeated TriggerLink trigger_links = 7;
 }
 message WorkerObservation {
   string slot = 1;
@@ -27,4 +47,9 @@ message WorkerObservation {
   int64 bytes = 9;
   int64 errors = 10;
   repeated string ready_components = 11;
+  // Populated only after the GDC has accepted its routing table.
+  repeated sint32 trigger_destinations = 12;
+  SipmReadout sipm_readout = 13;
+  // Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+  repeated TriggerLink trigger_links = 14;
 }

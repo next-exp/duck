@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"slices"
 	"strconv"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	duck "github.com/jmbenlloch/next_duck/pkg"
 	"github.com/jmbenlloch/next_duck/pkg/database"
 	pb "github.com/jmbenlloch/next_duck/rpc/api"
+	"google.golang.org/protobuf/proto"
 )
 
 type lifecycleHead struct{ revision, active, latest string }
@@ -91,7 +93,29 @@ func updateOutcome(ctx context.Context, tx *sql.Tx, id, outcome, detail string) 
 	_, err = tx.ExecContext(ctx, "UPDATE runOperations SET record=? WHERE request_id=?", data, id)
 	return err
 }
-func newRunRecord(ctx context.Context, tx *sql.Tx, request string) (*runRecord, error) {
+
+const (
+	routingRequest  = "next-daq"
+	routingDefaults = "database-defaults"
+)
+
+// Resolve defaults only for a new reservation. Retries compare the original
+// request with the stored instance and never consult today's decoder defaults.
+func freezeTriggerRouting(run *pb.Acquisition, d duck.DecoderConfiguration, routing *pb.TriggerRouting) error {
+	if routing == nil {
+		routing = d.DefaultTriggerRouting()
+		if _, err := duck.CompileTriggerRouting(routing); err != nil {
+			return conflict("invalid decoder defaults: " + err.Error())
+		}
+		run.TriggerRoutingSource = routingDefaults
+	} else {
+		run.TriggerRoutingSource = routingRequest
+	}
+	run.TriggerRouting = routing
+	return nil
+}
+
+func newRunRecord(ctx context.Context, tx *sql.Tx, request string, options *pb.PrepareRequest) (*runRecord, error) {
 	c, err := duck.ReadConfigurationFromDB(database.New(tx))
 	if err != nil {
 		return nil, err
@@ -106,6 +130,23 @@ func newRunRecord(ctx context.Context, tx *sql.Tx, request string) (*runRecord, 
 	r, err := describeRun(c, request)
 	if err != nil {
 		return nil, err
+	}
+	if err = freezeTriggerRouting(r.Run, c.Decoder, options.TriggerRouting); err != nil {
+		return nil, err
+	}
+	// Standalone runs can write unsuppressed SiPM events without a layout.
+	// Only the decoder can tell from the event header if one is needed.
+	if options.SipmReadout != nil {
+		r.Run.SipmReadout = options.SipmReadout
+		r.Run.SipmReadoutSource = routingRequest
+	}
+	if len(options.TriggerLinks) > 0 {
+		r.Run.TriggerLinksSource = routingRequest
+		for _, link := range options.TriggerLinks {
+			r.Run.TriggerLinks = append(r.Run.TriggerLinks, proto.CloneOf(link))
+		}
+	} else {
+		r.Run.TriggerLinksSource = "decoder-defaults"
 	}
 	if err = checkAvailableWorkers(ctx, r); err != nil {
 		return nil, err
@@ -162,7 +203,7 @@ func describeRun(c duck.Configuration, request string) (*runRecord, error) {
 	}
 	return r, nil
 }
-func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*pb.RunOperation, error) {
+func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, options *pb.PrepareRequest) (*pb.RunOperation, error) {
 	if !validID(id) || !validID(pre) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request and precondition require canonical UUIDs"))
 	}
@@ -179,6 +220,30 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 	if lookupErr == nil {
 		if prior != pre || old.Action != action {
 			return nil, conflict("request ID already used with different inputs")
+		}
+		if action == "prepare" {
+			original, err := readRun(ctx, tx, old.RunInstanceId)
+			if err != nil {
+				return nil, err
+			}
+			// Older records without routing could only have been prepared via defaults.
+			var explicit *pb.TriggerRouting
+			if original.Run.GetTriggerRoutingSource() == routingRequest {
+				explicit = original.Run.TriggerRouting
+			}
+			if !proto.Equal(explicit, options.TriggerRouting) {
+				return nil, conflict("request ID already used with different trigger routing")
+			}
+			if !duck.EqualTriggerLinks(original.Run.GetTriggerLinks(), options.TriggerLinks) {
+				return nil, conflict("request ID already used with different trigger links")
+			}
+			var readout *pb.SipmReadout
+			if original.Run.GetSipmReadoutSource() == routingRequest {
+				readout = original.Run.SipmReadout
+			}
+			if !proto.Equal(readout, options.SipmReadout) {
+				return nil, conflict("request ID already used with different SiPM readout")
+			}
 		}
 		if action == "claim" {
 			if h.active != old.RunInstanceId || h.latest != id {
@@ -209,7 +274,7 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 		if h.active != "" || h.revision != pre {
 			return nil, conflict("idle revision changed")
 		}
-		r, err = newRunRecord(ctx, tx, id)
+		r, err = newRunRecord(ctx, tx, id, options)
 		if err != nil {
 			return nil, err
 		}
@@ -286,19 +351,37 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string) (*p
 	return op, tx.Commit()
 }
 func (s *DuckAPIServer) PrepareRun(ctx context.Context, q *connect.Request[pb.PrepareRequest]) (*connect.Response[pb.RunOperation], error) {
-	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision)
+	routing := q.Msg.TriggerRouting
+	if routing != nil {
+		if _, err := duck.CompileTriggerRouting(routing); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		routing = proto.CloneOf(routing)
+		slices.Sort(routing.Trg0Codes)
+		slices.Sort(routing.Trg1Codes)
+		slices.Sort(routing.Trg2Codes)
+	}
+	readout, err := canonicalSipmReadout(q.Msg.SipmReadout)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if _, err := duck.CompileTriggerLinks(q.Msg.TriggerLinks); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	options := &pb.PrepareRequest{TriggerRouting: routing, SipmReadout: readout, TriggerLinks: q.Msg.TriggerLinks}
+	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision, options)
 	return connect.NewResponse(op), e
 }
 func (s *DuckAPIServer) ClaimAcquisition(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
-	op, e := s.reserve(ctx, "claim", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	op, e := s.reserve(ctx, "claim", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId, nil)
 	return connect.NewResponse(op), e
 }
 func (s *DuckAPIServer) StopRunInstance(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
-	op, e := s.reserve(ctx, "stop", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	op, e := s.reserve(ctx, "stop", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId, nil)
 	return connect.NewResponse(op), e
 }
 func (s *DuckAPIServer) AbortPreparation(ctx context.Context, q *connect.Request[pb.TargetRequest]) (*connect.Response[pb.RunOperation], error) {
-	op, e := s.reserve(ctx, "abort", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId)
+	op, e := s.reserve(ctx, "abort", q.Msg.RequestId, q.Msg.ExpectedRunInstanceId, nil)
 	return connect.NewResponse(op), e
 }
 func (s *DuckAPIServer) GetRunInstance(ctx context.Context, q *connect.Request[pb.InstanceQuery]) (*connect.Response[pb.Acquisition], error) {

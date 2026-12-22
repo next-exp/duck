@@ -39,6 +39,191 @@ export class StateQuery extends Message<StateQuery> {
 }
 
 /**
+ * Each list names one output stream. Empty lists disable that writer.
+ * Every assigned FPGA code must be unique across all lists and within 0..15.
+ *
+ * @generated from message apiService.TriggerRouting
+ */
+export class TriggerRouting extends Message<TriggerRouting> {
+  /**
+   * @generated from field: repeated uint32 trg0_codes = 1;
+   */
+  trg0Codes: number[] = [];
+
+  /**
+   * @generated from field: repeated uint32 trg1_codes = 2;
+   */
+  trg1Codes: number[] = [];
+
+  /**
+   * @generated from field: repeated uint32 trg2_codes = 3;
+   */
+  trg2Codes: number[] = [];
+
+  constructor(data?: PartialMessage<TriggerRouting>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.TriggerRouting";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "trg0_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+    { no: 2, name: "trg1_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+    { no: 3, name: "trg2_codes", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TriggerRouting {
+    return new TriggerRouting().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TriggerRouting | PlainMessage<TriggerRouting> | undefined, b: TriggerRouting | PlainMessage<TriggerRouting> | undefined): boolean {
+    return proto3.util.equals(TriggerRouting, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.SipmFeb
+ */
+export class SipmFeb extends Message<SipmFeb> {
+  /**
+   * Zero-based FEB number, 0..55.
+   *
+   * @generated from field: uint32 feb_id = 1;
+   */
+  febId = 0;
+
+  /**
+   * 16 hex digits. The least significant bit selects channel 0.
+   *
+   * @generated from field: string channel_mask = 2;
+   */
+  channelMask = "";
+
+  constructor(data?: PartialMessage<SipmFeb>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.SipmFeb";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "feb_id", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "channel_mask", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SipmFeb {
+    return new SipmFeb().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SipmFeb {
+    return new SipmFeb().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SipmFeb {
+    return new SipmFeb().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SipmFeb | PlainMessage<SipmFeb> | undefined, b: SipmFeb | PlainMessage<SipmFeb> | undefined): boolean {
+    return proto3.util.equals(SipmFeb, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.SipmReadout
+ */
+export class SipmReadout extends Message<SipmReadout> {
+  /**
+   * @generated from field: repeated apiService.SipmFeb febs = 1;
+   */
+  febs: SipmFeb[] = [];
+
+  constructor(data?: PartialMessage<SipmReadout>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.SipmReadout";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "febs", kind: "message", T: SipmFeb, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SipmReadout {
+    return new SipmReadout().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SipmReadout {
+    return new SipmReadout().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SipmReadout {
+    return new SipmReadout().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SipmReadout | PlainMessage<SipmReadout> | undefined, b: SipmReadout | PlainMessage<SipmReadout> | undefined): boolean {
+    return proto3.util.equals(SipmReadout, a, b);
+  }
+}
+
+/**
+ * Hardware settings for one of the four 12-slot trigger links.
+ *
+ * @generated from message apiService.TriggerLink
+ */
+export class TriggerLink extends Message<TriggerLink> {
+  /**
+   * BF register 0x15, low 12 bits.
+   *
+   * @generated from field: uint32 high_gain_mask = 1;
+   */
+  highGainMask = 0;
+
+  /**
+   * Register 0x10 bit 15 replaces slot 11 on PMT or BF.
+   *
+   * @generated from field: bool sum = 2;
+   */
+  sum = false;
+
+  constructor(data?: PartialMessage<TriggerLink>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.TriggerLink";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "high_gain_mask", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "sum", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TriggerLink {
+    return new TriggerLink().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TriggerLink {
+    return new TriggerLink().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TriggerLink {
+    return new TriggerLink().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TriggerLink | PlainMessage<TriggerLink> | undefined, b: TriggerLink | PlainMessage<TriggerLink> | undefined): boolean {
+    return proto3.util.equals(TriggerLink, a, b);
+  }
+}
+
+/**
  * @generated from message apiService.PrepareRequest
  */
 export class PrepareRequest extends Message<PrepareRequest> {
@@ -52,6 +237,27 @@ export class PrepareRequest extends Message<PrepareRequest> {
    */
   expectedIdleRevision = "";
 
+  /**
+   * Only omission selects the saved decoder defaults. An empty map is invalid.
+   *
+   * @generated from field: apiService.TriggerRouting trigger_routing = 3;
+   */
+  triggerRouting?: TriggerRouting;
+
+  /**
+   * Empty selects no channels. Omit for standalone unsuppressed no_db output.
+   *
+   * @generated from field: apiService.SipmReadout sipm_readout = 4;
+   */
+  sipmReadout?: SipmReadout;
+
+  /**
+   * Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+   *
+   * @generated from field: repeated apiService.TriggerLink trigger_links = 5;
+   */
+  triggerLinks: TriggerLink[] = [];
+
   constructor(data?: PartialMessage<PrepareRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -62,6 +268,9 @@ export class PrepareRequest extends Message<PrepareRequest> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "request_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "trigger_routing", kind: "message", T: TriggerRouting },
+    { no: 4, name: "sipm_readout", kind: "message", T: SipmReadout },
+    { no: 5, name: "trigger_links", kind: "message", T: TriggerLink, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PrepareRequest {
@@ -195,6 +404,83 @@ export class InstanceQuery extends Message<InstanceQuery> {
 
   static equals(a: InstanceQuery | PlainMessage<InstanceQuery> | undefined, b: InstanceQuery | PlainMessage<InstanceQuery> | undefined): boolean {
     return proto3.util.equals(InstanceQuery, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.GetRunRoutingHistoryRequest
+ */
+export class GetRunRoutingHistoryRequest extends Message<GetRunRoutingHistoryRequest> {
+  /**
+   * @generated from field: int32 run_number = 1;
+   */
+  runNumber = 0;
+
+  constructor(data?: PartialMessage<GetRunRoutingHistoryRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.GetRunRoutingHistoryRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "run_number", kind: "scalar", T: 5 /* ScalarType.INT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryRequest {
+    return new GetRunRoutingHistoryRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRunRoutingHistoryRequest | PlainMessage<GetRunRoutingHistoryRequest> | undefined, b: GetRunRoutingHistoryRequest | PlainMessage<GetRunRoutingHistoryRequest> | undefined): boolean {
+    return proto3.util.equals(GetRunRoutingHistoryRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message apiService.GetRunRoutingHistoryResponse
+ */
+export class GetRunRoutingHistoryResponse extends Message<GetRunRoutingHistoryResponse> {
+  /**
+   * At most 20 instances, newest first. Only identity, phase, creation time
+   * and recorded trigger routing, trigger links and SiPM readout are included.
+   *
+   * @generated from field: repeated apiService.Acquisition runs = 1;
+   */
+  runs: Acquisition[] = [];
+
+  constructor(data?: PartialMessage<GetRunRoutingHistoryResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.GetRunRoutingHistoryResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "runs", kind: "message", T: Acquisition, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRunRoutingHistoryResponse {
+    return new GetRunRoutingHistoryResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRunRoutingHistoryResponse | PlainMessage<GetRunRoutingHistoryResponse> | undefined, b: GetRunRoutingHistoryResponse | PlainMessage<GetRunRoutingHistoryResponse> | undefined): boolean {
+    return proto3.util.equals(GetRunRoutingHistoryResponse, a, b);
   }
 }
 
@@ -541,6 +827,40 @@ export class Acquisition extends Message<Acquisition> {
    */
   finishedAt = "";
 
+  /**
+   * Frozen at reservation, absent on historical runs predating routing.
+   *
+   * @generated from field: apiService.TriggerRouting trigger_routing = 13;
+   */
+  triggerRouting?: TriggerRouting;
+
+  /**
+   * @generated from field: string trigger_routing_source = 14;
+   */
+  triggerRoutingSource = "";
+
+  /**
+   * @generated from field: apiService.SipmReadout sipm_readout = 15;
+   */
+  sipmReadout?: SipmReadout;
+
+  /**
+   * @generated from field: string sipm_readout_source = 16;
+   */
+  sipmReadoutSource = "";
+
+  /**
+   * Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+   *
+   * @generated from field: repeated apiService.TriggerLink trigger_links = 17;
+   */
+  triggerLinks: TriggerLink[] = [];
+
+  /**
+   * @generated from field: string trigger_links_source = 18;
+   */
+  triggerLinksSource = "";
+
   constructor(data?: PartialMessage<Acquisition>) {
     super();
     proto3.util.initPartial(data, this);
@@ -561,6 +881,12 @@ export class Acquisition extends Message<Acquisition> {
     { no: 10, name: "stages", kind: "message", T: StageEvent, repeated: true },
     { no: 11, name: "ready_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 12, name: "finished_at", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 13, name: "trigger_routing", kind: "message", T: TriggerRouting },
+    { no: 14, name: "trigger_routing_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 15, name: "sipm_readout", kind: "message", T: SipmReadout },
+    { no: 16, name: "sipm_readout_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 17, name: "trigger_links", kind: "message", T: TriggerLink, repeated: true },
+    { no: 18, name: "trigger_links_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Acquisition {

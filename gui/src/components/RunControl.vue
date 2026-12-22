@@ -4,6 +4,7 @@ import duckApiClient, { runLifecycle } from '@/api/client'
 import { storeToRefs } from 'pinia'
 import { useMessagesStore } from '@/stores/messages'
 import AlertError from './AlertError.vue'
+import TriggerRouting from './TriggerRouting.vue'
 
 withDefaults(defineProps<{canControl?: boolean}>(), {canControl: true})
 const { runControlState: snapshot } = storeToRefs(useMessagesStore())
@@ -141,6 +142,7 @@ onUnmounted(() => {
         <button data-testid="restart-services-button" :disabled="!enabledControlButtons || busy || !canRestart" @click="openRestartDialog" class="btn bg-amber-500 border-amber-600">Restart services</button>
       </span>
     </div>
+    <TriggerRouting :current="snapshot?.current" :latest-run="snapshot?.current?.runNumber || snapshot?.latestOperation?.runNumber" />
     <dialog v-if="canControl" ref="restartDialog" class="modal" aria-labelledby="restart-title" aria-describedby="restart-description" @close="restartSelection = undefined">
       <div class="modal-box">
         <h3 id="restart-title" class="text-xl font-bold">Restart acquisition services?</h3>

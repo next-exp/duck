@@ -184,22 +184,14 @@ func TestMountEvent_MultipleLDCs_AssemblyComplete(t *testing.T) {
 // TestWriterChannels_Structure tests WriterChannels structure
 func TestWriterChannels_Structure(t *testing.T) {
 	writerChs := WriterChannels{
-		binaryEvtCh:   make(chan []byte, 5),
-		decodedTrg1Ch: make(chan DecodedWriterEvent, 5),
-		decodedTrg2Ch: make(chan DecodedWriterEvent, 5),
-		fileCloser: FileCloserChannels{
-			EvtReceived:  make(chan int, 5),
-			EvtDecoded:   make(chan int, 5),
-			EvtWritten:   make(chan int, 5),
-			EvtWithError: make(chan int, 5),
-			DataEnd:      make(chan bool, 5),
-			CloseFiles:   make(chan bool, 5),
-		},
+		binaryEvtCh: make(chan []byte, 5),
+		decoded:     [3]chan DecodedWriterEvent{Trg1: make(chan DecodedWriterEvent, 5), Trg2: make(chan DecodedWriterEvent, 5)},
+		fileCloser:  createFileCloserChannels(5),
 	}
 
 	assert.NotNil(t, writerChs.binaryEvtCh)
-	assert.NotNil(t, writerChs.decodedTrg1Ch)
-	assert.NotNil(t, writerChs.decodedTrg2Ch)
+	assert.NotNil(t, writerChs.decoded[Trg1])
+	assert.NotNil(t, writerChs.decoded[Trg2])
 }
 
 // TestLDCData_Structure tests LDCData structure

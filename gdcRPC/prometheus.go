@@ -117,14 +117,14 @@ func NewMetricsRegistry() *MetricsRegistry {
 		evtsPerTriggerTypeCounter: prometheus.NewGaugeVec(
 			prometheus.GaugeOpts{
 				Name: "gdc_events_per_trigger_type_count",
-				Help: "No of decoded events per trigger type",
+				Help: "Number of decoded events per output stream",
 			},
 			[]string{"trigger"},
 		),
 		evtDecoderErrorCounter: prometheus.NewGauge(
 			prometheus.GaugeOpts{
 				Name: "gdc_decoder_error_count",
-				Help: "No of decoder errors",
+				Help: "Number of decoding, routing or HDF5 event errors",
 			},
 		),
 	}
@@ -161,6 +161,9 @@ func (m *MetricsRegistry) Reset() {
 	m.subRunCounter.Set(0)
 	m.evtsWaitingDecodeCounter.Set(0)
 	m.evtDecoderErrorCounter.Set(0)
+	m.h5FilesOpenedCounter.Reset()
+	m.evtsWaitingForHdf5WriterCounter.Reset()
+	m.evtsPerTriggerTypeCounter.Reset()
 }
 
 // GetEventCounter returns the current event counter value
