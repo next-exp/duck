@@ -255,6 +255,39 @@ const started = await runLifecycle.prepareRun({
 - Upgrade decoding GDCs before the coordinator. They must confirm the assigned routing before DUCK reports readiness. Compare the returned acquisition mapping with the requested routes before calling `ClaimAcquisition` and starting hardware.
 - `GetRunInstance({runInstanceId: started.runInstanceId})` retrieves the frozen routing after Stop. Older records can lack this information. Leave their routing unknown.
 
+### Interpreting PMT and BF trigger hits
+
+`PrepareRun` accepts four `triggerLinks` entries in trigger bitmap order.
+Each entry covers 12 trigger slots. For example, this request selects BF
+high gain on link 0 slots 8 and 9 and enables SUM on link 1.
+
+```json
+{
+  "triggerLinks": [
+    {"highGainMask": 768},
+    {"sum": true},
+    {},
+    {}
+  ]
+}
+```
+
+The low 12 bits of register 0x15 select the BF gain for each slot.
+`sum` is register 0x10 bit 15 on PMT or BF cards. When set, a slot 11 hit
+marks the link in `/Trigger/sum` even without a waveform. All other hits
+use the individual sensor mapping in `/Trigger/events`. File routing
+remains independent of these settings.
+
+A supplied list must contain exactly four entries. Use `{}` for an unused
+link. An omitted or empty list selects the standalone defaults of BF low
+gain and SUM off. The GDC log and run history warn that these assumptions
+can misidentify hits. Older records have no link source.
+
+DUCK stores the list and `triggerLinksSource` (`next-daq` or
+`decoder-defaults`) with the instance and returns them in routing history.
+Retries must preserve the same list, including its order. Each decoding GDC
+must confirm explicit settings before handoff and use them for every file.
+
 ### Selecting SiPM channels for a run
 
 Supply `sipmReadout` independently of `triggerRouting`. This example selects channels 0 and 63 of FEB 0 and all channels of FEB 2. Trigger routing uses the saved defaults.

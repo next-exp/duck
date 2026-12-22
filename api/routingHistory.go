@@ -19,7 +19,9 @@ SELECT instance, run_number,
        JSON_EXTRACT(record, '$.Run.trigger_routing'),
        COALESCE(JSON_UNQUOTE(JSON_EXTRACT(record, '$.Run.trigger_routing_source')), ''),
        JSON_EXTRACT(record, '$.Run.sipm_readout'),
-       COALESCE(JSON_UNQUOTE(JSON_EXTRACT(record, '$.Run.sipm_readout_source')), '')
+       COALESCE(JSON_UNQUOTE(JSON_EXTRACT(record, '$.Run.sipm_readout_source')), ''),
+       JSON_EXTRACT(record, '$.Run.trigger_links'),
+       COALESCE(JSON_UNQUOTE(JSON_EXTRACT(record, '$.Run.trigger_links_source')), '')
 FROM runInstances
 WHERE run_number = ?
 ORDER BY TRIM(TRAILING 'Z' FROM created) DESC, instance DESC
@@ -37,8 +39,8 @@ func (s *DuckAPIServer) GetRunRoutingHistory(ctx context.Context, req *connect.R
 	result := &pb.GetRunRoutingHistoryResponse{}
 	for rows.Next() {
 		run := &pb.Acquisition{}
-		var routing, readout []byte
-		if err := rows.Scan(&run.RunInstanceId, &run.RunNumber, &run.Phase, &run.CreatedAt, &routing, &run.TriggerRoutingSource, &readout, &run.SipmReadoutSource); err != nil {
+		var routing, readout, links []byte
+		if err := rows.Scan(&run.RunInstanceId, &run.RunNumber, &run.Phase, &run.CreatedAt, &routing, &run.TriggerRoutingSource, &readout, &run.SipmReadoutSource, &links, &run.TriggerLinksSource); err != nil {
 			return nil, err
 		}
 		// SQL NULL means a historical run predating trigger snapshots.
@@ -49,6 +51,11 @@ func (s *DuckAPIServer) GetRunRoutingHistory(ctx context.Context, req *connect.R
 		}
 		if readout != nil {
 			if err := json.Unmarshal(readout, &run.SipmReadout); err != nil {
+				return nil, err
+			}
+		}
+		if links != nil {
+			if err := json.Unmarshal(links, &run.TriggerLinks); err != nil {
 				return nil, err
 			}
 		}

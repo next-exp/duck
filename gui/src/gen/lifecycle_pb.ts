@@ -175,6 +175,55 @@ export class SipmReadout extends Message<SipmReadout> {
 }
 
 /**
+ * Hardware settings for one of the four 12-slot trigger links.
+ *
+ * @generated from message apiService.TriggerLink
+ */
+export class TriggerLink extends Message<TriggerLink> {
+  /**
+   * BF register 0x15, low 12 bits.
+   *
+   * @generated from field: uint32 high_gain_mask = 1;
+   */
+  highGainMask = 0;
+
+  /**
+   * Register 0x10 bit 15 replaces slot 11 on PMT or BF.
+   *
+   * @generated from field: bool sum = 2;
+   */
+  sum = false;
+
+  constructor(data?: PartialMessage<TriggerLink>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "apiService.TriggerLink";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "high_gain_mask", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 2, name: "sum", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): TriggerLink {
+    return new TriggerLink().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): TriggerLink {
+    return new TriggerLink().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): TriggerLink {
+    return new TriggerLink().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: TriggerLink | PlainMessage<TriggerLink> | undefined, b: TriggerLink | PlainMessage<TriggerLink> | undefined): boolean {
+    return proto3.util.equals(TriggerLink, a, b);
+  }
+}
+
+/**
  * @generated from message apiService.PrepareRequest
  */
 export class PrepareRequest extends Message<PrepareRequest> {
@@ -202,6 +251,13 @@ export class PrepareRequest extends Message<PrepareRequest> {
    */
   sipmReadout?: SipmReadout;
 
+  /**
+   * Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+   *
+   * @generated from field: repeated apiService.TriggerLink trigger_links = 5;
+   */
+  triggerLinks: TriggerLink[] = [];
+
   constructor(data?: PartialMessage<PrepareRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -214,6 +270,7 @@ export class PrepareRequest extends Message<PrepareRequest> {
     { no: 2, name: "expected_idle_revision", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 3, name: "trigger_routing", kind: "message", T: TriggerRouting },
     { no: 4, name: "sipm_readout", kind: "message", T: SipmReadout },
+    { no: 5, name: "trigger_links", kind: "message", T: TriggerLink, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PrepareRequest {
@@ -393,7 +450,7 @@ export class GetRunRoutingHistoryRequest extends Message<GetRunRoutingHistoryReq
 export class GetRunRoutingHistoryResponse extends Message<GetRunRoutingHistoryResponse> {
   /**
    * At most 20 instances, newest first. Only identity, phase, creation time
-   * and recorded trigger routing and SiPM readout are included.
+   * and recorded trigger routing, trigger links and SiPM readout are included.
    *
    * @generated from field: repeated apiService.Acquisition runs = 1;
    */
@@ -792,6 +849,18 @@ export class Acquisition extends Message<Acquisition> {
    */
   sipmReadoutSource = "";
 
+  /**
+   * Four entries in bitmap order (links 0..3), or omitted for LG and SUM off.
+   *
+   * @generated from field: repeated apiService.TriggerLink trigger_links = 17;
+   */
+  triggerLinks: TriggerLink[] = [];
+
+  /**
+   * @generated from field: string trigger_links_source = 18;
+   */
+  triggerLinksSource = "";
+
   constructor(data?: PartialMessage<Acquisition>) {
     super();
     proto3.util.initPartial(data, this);
@@ -816,6 +885,8 @@ export class Acquisition extends Message<Acquisition> {
     { no: 14, name: "trigger_routing_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 15, name: "sipm_readout", kind: "message", T: SipmReadout },
     { no: 16, name: "sipm_readout_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 17, name: "trigger_links", kind: "message", T: TriggerLink, repeated: true },
+    { no: 18, name: "trigger_links_source", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Acquisition {

@@ -14,8 +14,8 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/magefile/mage v1.15.0
 	github.com/melbahja/goph v1.4.0
-	github.com/next-exp/decoder_go v0.0.0-20261221211809-ea85409026cb
-	github.com/next-exp/hdf5-go v0.0.0-20260723090539-dff7958c5eb5
+	github.com/next-exp/decoder_go v0.0.0-20261222205446-1043c0fe2cdf
+	github.com/next-exp/hdf5-go v0.0.0-20261222075449-59f1a8f54c66
 	github.com/ory/dockertest/v3 v3.12.0
 	github.com/prometheus-community/pro-bing v0.3.0
 	github.com/prometheus/client_golang v1.20.5

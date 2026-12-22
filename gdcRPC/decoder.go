@@ -107,7 +107,32 @@ func setupDecoder(s *server, runNumber int) error {
 	if err := decoder.LoadDatabase(dbConn, runNumber); err != nil {
 		return err
 	}
-	return configureSipmReadout(duck.Attempt(s.getContext()))
+	attempt := duck.Attempt(s.getContext())
+	if err := configureSipmReadout(attempt); err != nil {
+		return err
+	}
+	return configureTriggerLinks(s, attempt)
+}
+
+func configureTriggerLinks(s *server, attempt *duck.WorkerAttempt) error {
+	links, err := attempt.AcceptTriggerLinks()
+	if err != nil {
+		return err
+	}
+	cfg := decoder.GetConfiguration()
+	cfg.TriggerLinks = nil
+	if len(links) == 0 {
+		if cfg.ReadTrigger && cfg.WriteData {
+			s.logger.Slog.Warn("No trigger link settings supplied. Assuming BF low gain and SUM off. High-gain and SUM hits may be misidentified.")
+		}
+	} else {
+		cfg.TriggerLinks = make(map[uint16]decoder.TriggerLinkConfig, len(links))
+		for i, link := range links {
+			cfg.TriggerLinks[uint16(i)] = decoder.TriggerLinkConfig{Sum: link.Sum, HighGainMask: uint16(link.HighGainMask)}
+		}
+	}
+	decoder.SetConfiguration(cfg)
+	return nil
 }
 
 func configureSipmReadout(attempt *duck.WorkerAttempt) error {

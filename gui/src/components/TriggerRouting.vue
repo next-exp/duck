@@ -2,11 +2,14 @@
 import { ref, shallowRef } from 'vue'
 import { runLifecycle } from '@/api/client'
 import type { Acquisition, TriggerRouting } from '@/gen/lifecycle_pb'
+import TriggerLinks from './TriggerLinks.vue'
 import SipmReadout from './SipmReadout.vue'
 
 type Routing = Pick<TriggerRouting, 'trg0Codes' | 'trg1Codes' | 'trg2Codes'>
 type RoutingSummary = Pick<Acquisition, 'triggerRoutingSource' | 'sipmReadoutSource'> & {
   triggerRouting?: Routing
+  triggerLinks?: { highGainMask: number, sum: boolean }[]
+  triggerLinksSource?: string
   sipmReadout?: { febs: { febId: number, channelMask: string }[] }
 }
 const props = defineProps<{ current?: RoutingSummary, latestRun?: number }>()
@@ -58,6 +61,7 @@ async function lookup() {
         </div>
       </template>
       <span v-else> · Routing not recorded</span>
+      <TriggerLinks :links="current.triggerLinks" :source="current.triggerLinksSource" />
       <SipmReadout v-if="current.sipmReadout" :febs="current.sipmReadout.febs" :source="current.sipmReadoutSource" />
     </div>
     <details @toggle="prefill">
@@ -84,6 +88,7 @@ async function lookup() {
             </span>
           </div>
           <p v-else>Routing not recorded</p>
+          <TriggerLinks :links="run.triggerLinks" :source="run.triggerLinksSource" />
           <SipmReadout v-if="run.sipmReadout" :febs="run.sipmReadout.febs" :source="run.sipmReadoutSource" />
         </article>
       </div>

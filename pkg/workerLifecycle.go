@@ -37,6 +37,7 @@ type WorkerAttempt struct {
 	ready        []string
 	destinations []int32
 	sipmReadout  *pb.SipmReadout
+	triggerLinks []*pb.TriggerLink
 }
 type attemptKey struct{}
 
@@ -114,6 +115,7 @@ func (w *WorkerLifecycle) observe() *pb.WorkerObservation {
 		o.ReadyComponents = slices.Clone(a.ready)
 		o.TriggerDestinations = slices.Clone(a.destinations)
 		o.SipmReadout = a.sipmReadout
+		o.TriggerLinks = a.triggerLinks
 		a.mu.Unlock()
 		st := w.Statistics()
 		o.Events = st.Events
@@ -140,7 +142,8 @@ func (w *WorkerLifecycle) Prepare(_ context.Context, r *connect.Request[pb.Worke
 	}
 	if a := w.attempt; a != nil {
 		if a.Command.RunInstanceId != c.RunInstanceId || a.Command.RunNumber != c.RunNumber || a.Command.ConfigurationRevision != c.ConfigurationRevision ||
-			!slices.Equal(a.Command.TriggerDestinations, c.TriggerDestinations) || !proto.Equal(a.Command.SipmReadout, c.SipmReadout) {
+			!slices.Equal(a.Command.TriggerDestinations, c.TriggerDestinations) || !proto.Equal(a.Command.SipmReadout, c.SipmReadout) ||
+			!EqualTriggerLinks(a.Command.TriggerLinks, c.TriggerLinks) {
 			return nil, mismatch()
 		}
 		return connect.NewResponse(o), nil

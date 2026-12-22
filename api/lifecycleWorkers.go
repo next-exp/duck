@@ -58,6 +58,10 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 				return workerResult{err: err}
 			}
 		}
+		cmd.Msg.TriggerLinks, err = duck.CompileTriggerLinks(r.Run.TriggerLinks)
+		if err != nil {
+			return workerResult{err: err}
+		}
 		cmd.Msg.SipmReadout, err = duck.CompileSipmReadout(r.Run.SipmReadout)
 		if err != nil {
 			return workerResult{err: err}
@@ -79,6 +83,9 @@ func workerCall(ctx context.Context, r *runRecord, i int, method string) workerR
 	}
 	if reply.Msg.State == "RUNNING" && cmd.Msg.TriggerDestinations != nil && !slices.Equal(reply.Msg.TriggerDestinations, cmd.Msg.TriggerDestinations) {
 		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger routing", expected.Name)}
+	}
+	if reply.Msg.State == "RUNNING" && len(cmd.Msg.TriggerLinks) > 0 && !duck.EqualTriggerLinks(cmd.Msg.TriggerLinks, reply.Msg.TriggerLinks) {
+		return workerResult{err: fmt.Errorf("%s did not confirm the reserved trigger links", expected.Name)}
 	}
 	if reply.Msg.State == "RUNNING" && cmd.Msg.SipmReadout != nil && !proto.Equal(cmd.Msg.SipmReadout, reply.Msg.SipmReadout) {
 		return workerResult{err: fmt.Errorf("%s did not confirm the reserved SiPM readout", expected.Name)}

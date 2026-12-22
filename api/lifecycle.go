@@ -140,6 +140,14 @@ func newRunRecord(ctx context.Context, tx *sql.Tx, request string, options *pb.P
 		r.Run.SipmReadout = options.SipmReadout
 		r.Run.SipmReadoutSource = routingRequest
 	}
+	if len(options.TriggerLinks) > 0 {
+		r.Run.TriggerLinksSource = routingRequest
+		for _, link := range options.TriggerLinks {
+			r.Run.TriggerLinks = append(r.Run.TriggerLinks, proto.CloneOf(link))
+		}
+	} else {
+		r.Run.TriggerLinksSource = "decoder-defaults"
+	}
 	if err = checkAvailableWorkers(ctx, r); err != nil {
 		return nil, err
 	}
@@ -225,6 +233,9 @@ func (s *DuckAPIServer) reserve(ctx context.Context, action, id, pre string, opt
 			}
 			if !proto.Equal(explicit, options.TriggerRouting) {
 				return nil, conflict("request ID already used with different trigger routing")
+			}
+			if !duck.EqualTriggerLinks(original.Run.GetTriggerLinks(), options.TriggerLinks) {
+				return nil, conflict("request ID already used with different trigger links")
 			}
 			var readout *pb.SipmReadout
 			if original.Run.GetSipmReadoutSource() == routingRequest {
@@ -354,7 +365,10 @@ func (s *DuckAPIServer) PrepareRun(ctx context.Context, q *connect.Request[pb.Pr
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	options := &pb.PrepareRequest{TriggerRouting: routing, SipmReadout: readout}
+	if _, err := duck.CompileTriggerLinks(q.Msg.TriggerLinks); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	options := &pb.PrepareRequest{TriggerRouting: routing, SipmReadout: readout, TriggerLinks: q.Msg.TriggerLinks}
 	op, e := s.reserve(ctx, "prepare", q.Msg.RequestId, q.Msg.ExpectedIdleRevision, options)
 	return connect.NewResponse(op), e
 }
